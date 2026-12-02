@@ -1,46 +1,102 @@
 <?php
-/** Aturan siapa boleh apa. Semua pengecekan dilakukan di server. */
+/**
+ * Aturan siapa boleh apa. Semua pengecekan dilakukan di server
+ * (tombol yang disembunyikan di view bukan pengaman).
+ *
+ * Peran:
+ *   admin : terikat satu departemen. Membuat/mengubah/menerbitkan/mengunggah
+ *           bukti/menutup/membatalkan/revisi dokumen departemennya sendiri.
+ *   dev   : memantau semua departemen, boleh membuka & mengunduh PDF,
+ *           mengelola akun. TIDAK boleh membuat atau mengubah dokumen.
+ */
 class Policy
 {
+    private static function isRole($u, $r) { return isset($u['role']) && $u['role'] === $r; }
+
+    /** Departemen dokumen sama dengan departemen user. */
     private static function sameDept($u, $d)
     {
         return $u['department_id'] !== null && (int) $u['department_id'] === (int) $d['department_id'];
     }
-    private static function isRole($u, $r) { return $u['role'] === $r; }
+
+    /** Dokumen menyebut departemen user sebagai departemen terkait. */
+    private static function relatedDept($u, $d)
+    {
+        return $u['department_id'] !== null && $d['related_department_id'] !== null
+            && (int) $u['department_id'] === (int) $d['related_department_id'];
+    }
+
+    public static function isDev($u) { return self::isRole($u, 'dev'); }
+    public static function isAdmin($u) { return self::isRole($u, 'admin'); }
 
     public static function view($u, $d)
     {
-        return self::isRole($u, 'dev') || self::sameDept($u, $d)
-            || ($u['department_id'] !== null && $d['related_department_id'] !== null
-                && (int) $u['department_id'] === (int) $d['related_department_id']);
+        return self::isDev($u) || self::sameDept($u, $d) || self::relatedDept($u, $d);
     }
-    public static function create($u) { return self::isRole($u, 'admin') && $u['department_id'] !== null; }
-    public static function seePrices($u, $d) { return self::isRole($u, 'dev') || self::sameDept($u, $d); }
+
+    /** Hanya admin departemen yang boleh membuat dokumen. Dev tidak. */
+    public static function create($u) { return self::isAdmin($u) && $u['department_id'] !== null; }
+
+    /** Harga/nominal hanya untuk departemen pemilik dokumen (dev boleh). */
+    public static function seePrices($u, $d) { return self::isDev($u) || self::sameDept($u, $d); }
+
     public static function update($u, $d)
     {
-        return self::isRole($u, 'admin') && self::sameDept($u, $d) && in_array($d['status'], Document::EDITABLE, true);
+        return self::isAdmin($u) && self::sameDept($u, $d) && in_array($d['status'], Document::EDITABLE, true);
     }
-    public static function submit($u, $d) { return self::update($u, $d); }
+
+    /** Terbitkan nomor. */
+    public static function terbitkan($u, $d) { return self::update($u, $d); }
+
+    /** Hapus: hanya draft tanpa nomor. */
     public static function delete($u, $d)
     {
-        return self::isRole($u, 'admin') && self::sameDept($u, $d) && $d['status'] === 'draft' && $d['number'] === null;
+        return self::isAdmin($u) && self::sameDept($u, $d) && $d['status'] === 'draft' && $d['number'] === null;
     }
-    public static function approveLocal($u, $d)
+
+    /** Batalkan: hanya dokumen bernomor (draft hasil revisi atau terbit). */
+    public static function batalkan($u, $d)
     {
-        return self::isRole($u, 'manager') && self::sameDept($u, $d) && $d['status'] === 'pending_local';
+        return self::isAdmin($u) && self::sameDept($u, $d)
+            && $d['number'] !== null && in_array($d['status'], ['draft', 'terbit'], true);
     }
-    public static function recordKorea($u, $d)
+
+    /** Tutup: hanya status terbit (dan minimal satu bukti, dicek di Workflow). */
+    public static function tutup($u, $d)
     {
-        return self::isRole($u, 'admin') && self::sameDept($u, $d) && $d['status'] === 'approved_local';
+        return self::isAdmin($u) && self::sameDept($u, $d) && $d['status'] === 'terbit';
     }
-    public static function revise($u, $d)
+
+    public static function revisi($u, $d)
     {
-        return self::isRole($u, 'admin') && self::sameDept($u, $d) && in_array($d['status'], Document::REVISABLE, true);
+        return self::isAdmin($u) && self::sameDept($u, $d) && in_array($d['status'], Document::REVISABLE, true);
     }
-    /** PDF hanya boleh diunduh setelah disetujui Manager lokal. */
+
+    public static function bukaKembali($u, $d)
+    {
+        return self::isAdmin($u) && self::sameDept($u, $d) && in_array($d['status'], Document::REOPENABLE, true);
+    }
+
+    /** Unggah bukti tanda tangan. */
+    public static function uploadBukti($u, $d)
+    {
+        return self::isAdmin($u) && self::sameDept($u, $d) && in_array($d['status'], Document::ATTACHABLE, true);
+    }
+
+    /** Hapus bukti. Dokumen closed hanya boleh kalau masih menyisakan satu bukti. */
+    public static function hapusBukti($u, $d)
+    {
+        return self::uploadBukti($u, $d);
+    }
+
+    /** PDF boleh diunduh saat terbit atau closed. Tidak untuk draft/batal. */
     public static function download($u, $d)
     {
-        return self::view($u, $d) && self::seePrices($u, $d) && in_array($d['status'], Document::DOWNLOADABLE, true);
+        return self::view($u, $d) && self::seePrices($u, $d)
+            && in_array($d['status'], Document::DOWNLOADABLE, true);
     }
-    public static function isDev($u) { return self::isRole($u, 'dev'); }
+
+    public static function kelolaUser($u) { return self::isDev($u); }
+
+    public static function lihatAktivitas($u) { return self::isDev($u); }
 }
