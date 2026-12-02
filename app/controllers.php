@@ -8,7 +8,11 @@ function authorize($ability, $d = null)
         abort(403, 'Lu tidak punya izin untuk tindakan ini.');
     }
 }
-function require_dev() { if (!Policy::isDev(Auth::user())) { abort(403, 'Hanya Developer yang boleh membuka halaman ini.'); } }
+/** Halaman khusus Developer (pantau semua + kelola akun). */
+function require_dev()
+{
+    if (!Policy::kelolaUser(Auth::user())) { abort(403, 'Hanya Developer yang boleh membuka halaman ini.'); }
+}
 function load_doc($id)
 {
     $d = Document::find((int) $id);
@@ -57,26 +61,33 @@ function auth_logout() { Auth::logout(); redirect('login'); }
 function dashboard_index()
 {
     $u = Auth::user();
-    if ($u['role'] === 'dev') {
+
+    if (Policy::isDev($u)) {
         $recent = DB::all('SELECT l.*, u.name AS user_name, d.number AS doc_number, d.id AS doc_id
                            FROM activity_logs l LEFT JOIN users u ON u.id = l.user_id LEFT JOIN documents d ON d.id = l.document_id
                            ORDER BY l.id DESC LIMIT 10');
-        render('dashboard', ['title' => 'Dashboard', 'mode' => 'dev', 'counts' => Document::countsByStatus('1=1', []), 'recent' => $recent]);
-        return;
-    }
-    $dept = (int) $u['department_id'];
-    $counts = Document::countsByStatus('d.department_id = ?', [$dept]);
-    if ($u['role'] === 'manager') {
         render('dashboard', [
-            'title' => 'Dashboard', 'mode' => 'manager', 'counts' => $counts,
-            'pending' => Document::listRows('d.department_id = ? AND d.status = ?', [$dept, 'pending_local'], 50),
-            'recent' => Document::listRows('d.department_id = ?', [$dept], 8),
+            'title' => 'Dashboard',
+            'mode' => 'dev',
+            'counts' => Document::countsByStatus('1=1', []),
+            'tanpaBukti' => Document::terbitTanpaBukti('1=1', []),
+            'recent' => $recent,
         ]);
         return;
     }
+
+    $dept = (int) $u['department_id'];
+    $counts = Document::countsByStatus('d.department_id = ?', [$dept]);
     render('dashboard', [
-        'title' => 'Dashboard', 'mode' => 'admin', 'counts' => $counts,
-        'todo' => Document::listRows("d.department_id = ? AND d.status IN ('draft','revision','rejected_local','rejected_korea','approved_local')", [$dept], 50),
+        'title' => 'Dashboard',
+        'mode' => 'admin',
+        'counts' => $counts,
+        'tanpaBukti' => Document::terbitTanpaBukti('d.department_id = ?', [$dept]),
+        'todo' => Document::listRows(
+            "d.department_id = ? AND (d.status = 'draft' OR (d.status = 'terbit'
+                AND NOT EXISTS (SELECT 1 FROM document_attachments a WHERE a.document_id = d.id)))",
+            [$dept], 50
+        ),
         'recent' => Document::listRows('d.department_id = ?', [$dept], 8),
     ]);
 }
@@ -88,23 +99,46 @@ function documents_index()
     list($vis, $params) = Document::visibleSql($u, 'd');
     $where = [$vis];
     $filters = [];
-    if (!empty($_GET['type']) && in_array($_GET['type'], ['PRP', 'PO'], true)) { $where[] = 'd.type = ?'; $params[] = $_GET['type']; $filters['type'] = $_GET['type']; }
-    if (!empty($_GET['status']) && isset(Document::STATUSES[$_GET['status']])) { $where[] = 'd.status = ?'; $params[] = $_GET['status']; $filters['status'] = $_GET['status']; }
+
+    if (!empty($_GET['type']) && in_array($_GET['type'], ['PRP', 'PO'], true)) {
+        $where[] = 'd.type = ?'; $params[] = $_GET['type']; $filters['type'] = $_GET['type'];
+    }
+    if (!empty($_GET['status']) && isset(Document::STATUSES[$_GET['status']])) {
+        $where[] = 'd.status = ?'; $params[] = $_GET['status']; $filters['status'] = $_GET['status'];
+    }
+    if (!empty($_GET['year'])) {
+        $where[] = 'd.year = ?'; $params[] = (int) $_GET['year']; $filters['year'] = (int) $_GET['year'];
+    }
+    if (Policy::isDev($u) && !empty($_GET['dept'])) {
+        $where[] = 'd.department_id = ?'; $params[] = (int) $_GET['dept']; $filters['dept'] = (int) $_GET['dept'];
+    }
+    if (!empty($_GET['bukti']) && $_GET['bukti'] === 'belum') {
+        $where[] = 'd.status = ? AND NOT EXISTS (SELECT 1 FROM document_attachments a WHERE a.document_id = d.id)';
+        $params[] = 'terbit';
+        $filters['bukti'] = 'belum';
+    }
     if (!empty($_GET['q'])) {
         $q = '%' . trim((string) $_GET['q']) . '%';
         $where[] = '(d.number LIKE ? OR d.vendor LIKE ? OR d.subject LIKE ?)';
         array_push($params, $q, $q, $q);
         $filters['q'] = trim((string) $_GET['q']);
     }
+
     $w = implode(' AND ', $where);
     $page = max(1, (int) (isset($_GET['page']) ? $_GET['page'] : 1));
     $per = 20;
     $c = DB::one('SELECT COUNT(*) AS c FROM documents d WHERE ' . $w, $params);
     $docs = Document::listRows($w, $params, $per, ($page - 1) * $per);
+
     render('documents/list', [
-        'title' => 'Dokumen', 'docs' => $docs, 'filters' => $filters,
+        'title' => 'Dokumen',
+        'docs' => $docs,
+        'filters' => $filters,
         'pager' => pager_html((int) $c['c'], $page, $per, 'documents', $filters),
         'canCreate' => Policy::create($u),
+        'isDev' => Policy::isDev($u),
+        'departments' => Policy::isDev($u) ? DB::all('SELECT id, code, name FROM departments ORDER BY code') : [],
+        'years' => DB::all("SELECT DISTINCT year FROM documents WHERE year IS NOT NULL ORDER BY year DESC"),
     ]);
 }
 
@@ -246,7 +280,7 @@ function documents_store()
         Document::log($id, $u['id'], 'Dibuat (draft)');
         return $id;
     });
-    flash_set('ok', 'Draft tersimpan. Klik Ajukan supaya nomor terbit.');
+    flash_set('ok', 'Draft tersimpan. Periksa isinya, lalu klik Terbitkan untuk mendapat nomor.');
     redirect('documents/show', ['id' => $id]);
 }
 
@@ -274,7 +308,7 @@ function documents_delete()
     $d = load_doc(post('id', 0));
     authorize('delete', $d);
     DB::run('DELETE FROM documents WHERE id = ?', [$d['id']]);
-    flash_set('ok', 'Draft dihapus.');
+    flash_set('ok', 'Draft tanpa nomor dihapus.');
     redirect('documents');
 }
 
@@ -285,62 +319,90 @@ function documents_show()
     $items = Document::items($d['id']);
     render('documents/show', [
         'title' => Document::displayNumber($d),
-        'd' => $d, 'items' => $items, 'w5' => Document::w5($d),
+        'd' => $d,
+        'items' => $items,
+        'w5' => Document::w5($d),
         'bodyHtml' => Policy::seePrices($u, $d) ? Document::bodyHtml($d, $items) : '',
         'derived' => DB::all('SELECT id, number FROM documents WHERE ref_document_id = ?', [$d['id']]),
+        'attachments' => Document::attachments($d['id']),
         'revisions' => DB::all('SELECT r.*, u.name AS user_name FROM document_revisions r LEFT JOIN users u ON u.id = r.created_by WHERE r.document_id = ? ORDER BY r.revision DESC', [$d['id']]),
         'logs' => DB::all('SELECT l.*, u.name AS user_name FROM activity_logs l LEFT JOIN users u ON u.id = l.user_id WHERE l.document_id = ? ORDER BY l.id DESC', [$d['id']]),
         'can' => [
-            'update' => Policy::update($u, $d), 'delete' => Policy::delete($u, $d),
-            'approve' => Policy::approveLocal($u, $d), 'korea' => Policy::recordKorea($u, $d),
-            'revise' => Policy::revise($u, $d), 'download' => Policy::download($u, $d),
-            'prices' => Policy::seePrices($u, $d),
+            'update'    => Policy::update($u, $d),
+            'delete'    => Policy::delete($u, $d),
+            'terbitkan' => Policy::terbitkan($u, $d),
+            'batalkan'  => Policy::batalkan($u, $d),
+            'tutup'     => Policy::tutup($u, $d),
+            'revisi'    => Policy::revisi($u, $d),
+            'reopen'    => Policy::bukaKembali($u, $d),
+            'upload'    => Policy::uploadBukti($u, $d),
+            'download'  => Policy::download($u, $d),
+            'prices'    => Policy::seePrices($u, $d),
         ],
     ]);
 }
 
-function documents_submit()
+function documents_terbitkan()
 {
     $d = load_doc(post('id', 0));
-    authorize('submit', $d);
-    $no = Workflow::submit($d, Auth::user());
-    flash_set('ok', 'Dokumen diajukan. Nomor: ' . $no);
+    authorize('terbitkan', $d);
+    $no = Workflow::terbitkan($d, Auth::user());
+    flash_set('ok', 'Dokumen diterbitkan. Nomor: ' . $no . '. Sekarang bisa diunduh/dicetak.');
     redirect('documents/show', ['id' => $d['id']]);
 }
-function documents_approve()
+
+function documents_batalkan()
 {
     $d = load_doc(post('id', 0));
-    authorize('approveLocal', $d);
-    Workflow::approveLocal($d, Auth::user());
-    flash_set('ok', 'Disetujui. PDF sekarang bisa diunduh.');
-    redirect('documents/show', ['id' => $d['id']]);
-}
-function documents_reject()
-{
-    $d = load_doc(post('id', 0));
-    authorize('approveLocal', $d);
+    authorize('batalkan', $d);
     $reason = trim((string) post('reason'));
-    if ($reason === '') { flash_set('errors', 'Alasan penolakan wajib diisi.'); redirect('documents/show', ['id' => $d['id']]); }
-    Workflow::rejectLocal($d, Auth::user(), $reason);
-    flash_set('ok', 'Dokumen ditolak.');
+    if ($reason === '') {
+        flash_set('errors', 'Alasan pembatalan wajib diisi.');
+        redirect('documents/show', ['id' => $d['id']]);
+    }
+    Workflow::batalkan($d, Auth::user(), $reason);
+    flash_set('ok', 'Dokumen dibatalkan. Nomor tetap tercatat.');
     redirect('documents/show', ['id' => $d['id']]);
 }
-function documents_korea()
+
+function documents_tutup()
 {
     $d = load_doc(post('id', 0));
-    authorize('recordKorea', $d);
-    Workflow::recordKorea($d, Auth::user(), (string) post('result'), trim((string) post('note')));
-    flash_set('ok', 'Hasil Korea dicatat.');
+    authorize('tutup', $d);
+    if (Document::attachmentCount($d['id']) === 0) {
+        flash_set('errors', 'Unggah minimal satu bukti tanda tangan sebelum menutup dokumen.');
+        redirect('documents/show', ['id' => $d['id']]);
+    }
+    Workflow::tutup($d, Auth::user());
+    flash_set('ok', 'Dokumen ditutup. Arsip lengkap.');
     redirect('documents/show', ['id' => $d['id']]);
 }
+
 function documents_revise()
 {
     $d = load_doc(post('id', 0));
-    authorize('revise', $d);
+    authorize('revisi', $d);
     $reason = trim((string) post('reason'));
-    if ($reason === '') { flash_set('errors', 'Alasan revisi wajib diisi.'); redirect('documents/show', ['id' => $d['id']]); }
-    Workflow::revise($d, Auth::user(), $reason);
-    flash_set('ok', 'Revisi dimulai. Ubah dokumen lalu ajukan ulang.');
+    if ($reason === '') {
+        flash_set('errors', 'Alasan revisi wajib diisi.');
+        redirect('documents/show', ['id' => $d['id']]);
+    }
+    Workflow::revisi($d, Auth::user(), $reason);
+    flash_set('ok', 'Revisi dimulai (Rev. ' . ($d['revision'] + 1) . '). Ubah dokumen lalu terbitkan ulang.');
+    redirect('documents/edit', ['id' => $d['id']]);
+}
+
+function documents_bukakembali()
+{
+    $d = load_doc(post('id', 0));
+    authorize('bukaKembali', $d);
+    $reason = trim((string) post('reason'));
+    if ($reason === '') {
+        flash_set('errors', 'Alasan buka kembali wajib diisi.');
+        redirect('documents/show', ['id' => $d['id']]);
+    }
+    Workflow::bukaKembali($d, Auth::user(), $reason);
+    flash_set('ok', 'Dokumen dibuka kembali (Rev. ' . ($d['revision'] + 1) . '). Bukti lama tetap tersimpan.');
     redirect('documents/edit', ['id' => $d['id']]);
 }
 
@@ -370,13 +432,10 @@ function documents_download()
 /* ---------- panduan ---------- */
 function panduan_index()
 {
-    $u = Auth::user();
-    $role = isset($_GET['role']) ? (string) $_GET['role'] : $u['role'];
-    if (!in_array($role, ['admin', 'manager', 'dev'], true)) { $role = $u['role']; }
-    render('panduan', ['title' => 'Panduan', 'role' => $role, 'mine' => $u['role']]);
+    render('panduan', ['title' => 'Panduan', 'role' => Auth::user()['role'], 'mine' => Auth::user()['role']]);
 }
 
-/* ---------- developer ---------- */
+/* ---------- developer: log aktivitas ---------- */
 function activity_index()
 {
     require_dev();
@@ -388,34 +447,105 @@ function activity_index()
                      ORDER BY l.id DESC LIMIT ' . $per . ' OFFSET ' . (($page - 1) * $per));
     render('activity', ['title' => 'Aktivitas', 'logs' => $logs, 'pager' => pager_html((int) $c['c'], $page, $per, 'activity', [])]);
 }
+
+/* ---------- developer: kelola akun ---------- */
 function users_index()
 {
     require_dev();
     render('users', [
         'title' => 'Pengguna',
-        'users' => DB::all('SELECT u.*, d.code AS dept_code FROM users u LEFT JOIN departments d ON d.id = u.department_id ORDER BY u.name'),
+        'users' => DB::all('SELECT u.*, d.code AS dept_code FROM users u LEFT JOIN departments d ON d.id = u.department_id ORDER BY u.role DESC, d.code, u.name'),
         'departments' => DB::all('SELECT * FROM departments ORDER BY code'),
     ]);
 }
+
+/** Validasi field akun yang dipakai bersama oleh tambah dan ubah. */
+function validate_user_input($id = null)
+{
+    $errors = [];
+    $name = trim((string) post('name'));
+    $email = trim((string) post('email'));
+    $role = (string) post('role');
+    $dept = post('department_id', '');
+
+    if ($name === '' || strlen($name) > 100) { $errors[] = 'Nama wajib diisi (maks. 100 karakter).'; }
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) { $errors[] = 'Email tidak valid.'; }
+    else {
+        $dup = DB::one('SELECT id FROM users WHERE email = ?', [$email]);
+        if ($dup && ($id === null || (int) $dup['id'] !== (int) $id)) { $errors[] = 'Email sudah dipakai.'; }
+    }
+    if (!in_array($role, ['admin', 'dev'], true)) { $errors[] = 'Peran tidak valid.'; }
+    if ($role === 'admin' && $dept === '') { $errors[] = 'Departemen wajib untuk admin.'; }
+    if ($dept !== '' && !DB::one('SELECT id FROM departments WHERE id = ?', [(int) $dept])) { $errors[] = 'Departemen tidak valid.'; }
+
+    return [$errors, [
+        'name' => $name,
+        'email' => $email,
+        'role' => $role,
+        'department_id' => $role === 'dev' ? null : ($dept === '' ? null : (int) $dept),
+    ]];
+}
+
 function users_store()
 {
     require_dev();
-    $name = trim((string) post('name'));
-    $email = trim((string) post('email'));
     $pass = (string) post('password');
-    $role = (string) post('role');
-    $dept = post('department_id', '');
-    $errors = [];
-    if ($name === '' || strlen($name) > 100) { $errors[] = 'Nama wajib diisi (maks. 100 karakter).'; }
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) { $errors[] = 'Email tidak valid.'; }
-    elseif (DB::one('SELECT id FROM users WHERE email = ?', [$email])) { $errors[] = 'Email sudah dipakai.'; }
+    list($errors, $u) = validate_user_input(null);
     if (strlen($pass) < 8) { $errors[] = 'Password minimal 8 karakter.'; }
-    if (!in_array($role, ['admin', 'manager', 'dev'], true)) { $errors[] = 'Peran tidak valid.'; }
-    if ($role !== 'dev' && $dept === '') { $errors[] = 'Dept wajib untuk Admin dan Manager.'; }
-    if ($dept !== '' && !DB::one('SELECT id FROM departments WHERE id = ?', [(int) $dept])) { $errors[] = 'Dept tidak valid.'; }
     if ($errors) { fail_back('users', [], $errors); }
+
     DB::run('INSERT INTO users (name, email, password, role, department_id) VALUES (?,?,?,?,?)',
-        [$name, $email, password_hash($pass, PASSWORD_DEFAULT), $role, $role === 'dev' ? null : (int) $dept]);
+        [$u['name'], $u['email'], password_hash($pass, PASSWORD_DEFAULT), $u['role'], $u['department_id']]);
     flash_set('ok', 'Pengguna dibuat.');
     redirect('users');
+}
+
+function users_update()
+{
+    require_dev();
+    $id = (int) post('id');
+    $target = DB::one('SELECT * FROM users WHERE id = ?', [$id]);
+    if (!$target) { abort(404, 'Pengguna tidak ditemukan.'); }
+    list($errors, $u) = validate_user_input($id);
+    if ($errors) { fail_back('users', [], $errors); }
+
+    DB::run('UPDATE users SET name = ?, email = ?, role = ?, department_id = ? WHERE id = ?',
+        [$u['name'], $u['email'], $u['role'], $u['department_id'], $id]);
+    flash_set('ok', 'Data pengguna diperbarui.');
+    redirect('users');
+}
+
+function users_password()
+{
+    require_dev();
+    $id = (int) post('id');
+    $pass = (string) post('password');
+    if (!DB::one('SELECT id FROM users WHERE id = ?', [$id])) { abort(404, 'Pengguna tidak ditemukan.'); }
+    if (strlen($pass) < 8) { flash_set('errors', 'Password minimal 8 karakter.'); redirect('users'); }
+
+    DB::run('UPDATE users SET password = ? WHERE id = ?', [password_hash($pass, PASSWORD_DEFAULT), $id]);
+    flash_set('ok', 'Password pengguna direset.');
+    redirect('users');
+}
+
+/* ---------- akun sendiri (ganti password) ---------- */
+function akun_index()
+{
+    render('akun', ['title' => 'Akun saya']);
+}
+
+function akun_password()
+{
+    $u = Auth::user();
+    $old = (string) post('password_lama');
+    $baru = (string) post('password_baru');
+    $ulang = (string) post('password_ulang');
+
+    if (!password_verify($old, $u['password'])) { flash_set('errors', 'Password lama salah.'); redirect('akun'); }
+    if (strlen($baru) < 8) { flash_set('errors', 'Password baru minimal 8 karakter.'); redirect('akun'); }
+    if ($baru !== $ulang) { flash_set('errors', 'Ulangi password baru tidak cocok.'); redirect('akun'); }
+
+    DB::run('UPDATE users SET password = ? WHERE id = ?', [password_hash($baru, PASSWORD_DEFAULT), $u['id']]);
+    flash_set('ok', 'Password berhasil diganti.');
+    redirect('akun');
 }
