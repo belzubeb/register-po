@@ -18,7 +18,13 @@ $subtotal = Document::total($items);
 $discount = Document::discountOf($d);
 $total = Document::grandTotal($d, $items);
 $numberText = $d['number'] . ((int) $d['revision'] > 0 ? ' (Rev. ' . (int) $d['revision'] . ')' : '');
-$docDate = $d['local_at'] ? $d['local_at'] : $d['created_at'];
+// Tanggal PO diambil dari nomor terbit (urut/tgl/bln/DEPT/tahun) supaya stabil
+// walau dokumen direvisi. Fallback ke tanggal dibuat kalau belum bernomor.
+$docDate = $d['created_at'];
+if (!empty($d['number']) && preg_match('#^\d+/(\d{2})/(\d{2})/[A-Z0-9\-]+/(\d{4})$#', $d['number'], $dm)) {
+    $ts = strtotime($dm[3] . '-' . $dm[2] . '-' . $dm[1]);
+    if ($ts) { $docDate = date('Y-m-d', $ts); }
+}
 $blank = max(0, 14 - count($items));
 $term = $d['pay_type'] === 'tempo' ? 'Term Payment : 45 Days' : ($d['pay_type'] === 'cash' ? 'Term Payment : Cash' : '');
 $priorityLabel = ['tinggi' => 'Tinggi', 'sedang' => 'Sedang', 'rendah' => 'Rendah'];
@@ -36,14 +42,10 @@ if (!$isPO) {
     $pWDate = date('d-M-y', strtotime($d['created_at']));
     $pPlan = !empty($w5['when']) ? $w5['when'] : '-';
     $pRel = !empty($d['rel_name']) ? $d['rel_name'] : '-';
-    $pComment = '';
-    if (!empty($d['korea_note'])) {
-        $kn = trim((string) $d['korea_note']);
-        $pComment = function_exists('mb_strimwidth') ? mb_strimwidth($kn, 0, 140, '...', 'UTF-8') : substr($kn, 0, 140);
-    }
+    $pComment = ''; // hasil approval Korea tidak dipakai lagi; kotak dibiarkan kosong
     $pSubjCls = strlen((string) $d['subject']) > 70 ? 's2' : '';
-    $pOk = $d['korea_result'] === 'approved' ? 'X' : '&nbsp;&nbsp;';
-    $pNo = $d['korea_result'] === 'rejected' ? 'X' : '&nbsp;&nbsp;';
+    $pOk = '&nbsp;&nbsp;'; // kolom keputusan dibiarkan kosong (diisi manual)
+    $pNo = '&nbsp;&nbsp;';
 
     // Gambar di isi proposal: Dompdf tidak patuh max-width, jadi ukurannya dikunci di sini (maks 540 x 340 px, proporsi tetap).
     $pClampImg = function ($html) {
@@ -294,8 +296,5 @@ if (!$isPO) {
 </div>
 <?php endif; ?>
 
-<?php if ($isPO): ?>
-<p class="small" style="margin-top:12px">Dokumen ini dicetak dari sistem setelah disetujui Manager lokal. Tanda tangan dan nama diisi langsung pada lembar cetak.</p>
-<?php endif; ?>
 </body>
 </html>
