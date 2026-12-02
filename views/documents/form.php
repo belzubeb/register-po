@@ -20,7 +20,7 @@ $backUrl = $d ? url('documents/show', ['id' => $d['id']]) : url('documents');
 <div class="page-h">
     <div>
         <h1><?= $d ? 'Ubah ' . e(Document::displayNumber($d)) : 'Dokumen baru' ?></h1>
-        <p class="sub">Nomor terbit saat dokumen diajukan, bukan saat draft.</p>
+        <p class="sub">Nomor terbit saat dokumen diterbitkan, bukan saat draft.</p>
     </div>
 </div>
 
@@ -146,9 +146,9 @@ $backUrl = $d ? url('documents/show', ['id' => $d['id']]) : url('documents');
                 <div class="card-h"><h2>Ringkasan</h2></div>
                 <div class="card-b stack">
                     <div class="po-only"><span class="mut small">Total setelah diskon</span><div class="total" id="total">Rp 0</div></div>
-                    <p class="hint" style="margin:0">Simpan sebagai draft dulu. Setelah itu klik Ajukan di halaman detail supaya nomor terbit.</p>
+                    <p class="hint" style="margin:0">Simpan dulu sebagai draft. Setelah itu klik Terbitkan di halaman detail supaya nomor terbit.</p>
                     <div class="form-actions">
-                        <button type="submit" class="btn p">Simpan draft</button>
+                        <button type="submit" class="btn p"><?= $d && $d['number'] ? 'Simpan perubahan' : 'Simpan draft' ?></button>
                         <a class="btn" href="<?= e($backUrl) ?>">Batal</a>
                     </div>
                 </div>
