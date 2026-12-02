@@ -238,11 +238,35 @@ $backUrl = $d ? url('documents/show', ['id' => $d['id']]) : url('documents');
             height: 520,
             menubar: 'edit insert format table',
             plugins: 'advlist lists table image link code fullscreen',
-            toolbar: 'undo redo | blocks | bold italic underline strikethrough | forecolor backcolor | alignleft aligncenter alignright alignjustify | bullist numlist outdent indent | table | image link | removeformat | fullscreen code',
+            toolbar: 'undo redo | blocks | bold italic underline strikethrough | forecolor backcolor | alignleft aligncenter alignright alignjustify | bullist numlist outdent indent | table | image imgs imgm imgl imgf | link | removeformat | fullscreen code',
             branding: false,
             promotion: false,
             statusbar: true,
             resize: true,
+            object_resizing: 'img',
+            resize_img_proportional: true,
+            image_dimensions: true,
+            // Tombol ukuran gambar: klik gambarnya dulu, lalu pilih ukuran (S / M / L / Penuh). Berlaku juga untuk gambar yang sudah terlanjur ada.
+            setup: function (ed) {
+                [['imgs', 'Gambar kecil', 'S', 160], ['imgm', 'Gambar sedang', 'M', 320], ['imgl', 'Gambar besar', 'L', 480], ['imgf', 'Gambar lebar penuh', 'Penuh', 560]].forEach(function (b) {
+                    ed.ui.registry.addButton(b[0], {
+                        text: b[2], tooltip: b[1] + ' (klik gambarnya dulu)',
+                        onAction: function () {
+                            var n = ed.selection.getNode();
+                            if (!n || n.nodeName !== 'IMG') {
+                                ed.notificationManager.open({ text: 'Klik gambarnya dulu, baru pilih ukuran.', type: 'info', timeout: 2500 });
+                                return;
+                            }
+                            ed.undoManager.transact(function () {
+                                ed.dom.setAttrib(n, 'width', null);
+                                ed.dom.setAttrib(n, 'height', null);
+                                ed.dom.setStyles(n, { width: b[3] + 'px', height: 'auto' });
+                            });
+                            ed.nodeChanged();
+                        }
+                    });
+                });
+            },
             browser_spellcheck: true,
             convert_urls: false,
             relative_urls: false,
