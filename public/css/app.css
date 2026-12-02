@@ -574,19 +574,17 @@ td a:hover {
   color: var(--neutral)
 }
 
-.t-revision,
-.t-approved_local {
+.t-terbit {
   background: var(--warn-bg);
   color: var(--warn)
 }
 
-.t-approved {
+.t-closed {
   background: var(--ok-bg);
   color: var(--ok)
 }
 
-.t-rejected_local,
-.t-rejected_korea {
+.t-batal {
   background: var(--bad-bg);
   color: var(--bad)
 }
@@ -803,6 +801,16 @@ input:disabled {
 .sub-form textarea {
   margin: .4rem 0 .6rem;
   min-height: 4rem
+}
+
+details.sub-form > summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--ink-2)
+}
+
+details.sub-form > form {
+  margin-top: .6rem
 }
 
 .tl {

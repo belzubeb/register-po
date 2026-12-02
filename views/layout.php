@@ -27,6 +27,7 @@ $on = function ($routes) use ($route) { return in_array($route, $routes, true) ?
         <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
         <symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
         <symbol id="i-users" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+        <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></symbol>
         <symbol id="i-out" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
         <symbol id="i-check" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M22 4L12 14.01l-3-3"/></symbol>
         <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
@@ -43,7 +44,7 @@ $on = function ($routes) use ($route) { return in_array($route, $routes, true) ?
     <aside class="sidebar" id="sidebar">
         <a class="brand" href="<?= e(url('dashboard')) ?>" aria-label="Register PO - ke dashboard">
             <span class="brand-logo"><img src="<?= e(asset('img/logo.png')) ?>" alt="Starion PT WOOIN"></span>
-            <span class="brand-sub">Register Proposal dan PO</span>
+            <span class="brand-sub">Pengajuan dan Arsip</span>
         </a>
         <nav class="nav" aria-label="Menu utama">
             <a href="<?= e(url('dashboard')) ?>"<?= $on(['dashboard']) ?>><?= icon('home') ?> Dashboard</a>
@@ -52,6 +53,7 @@ $on = function ($routes) use ($route) { return in_array($route, $routes, true) ?
                 <a href="<?= e(url('documents/create')) ?>"<?= $on(['documents/create']) ?>><?= icon('plus') ?> Dokumen baru</a>
             <?php endif; ?>
             <a href="<?= e(url('panduan')) ?>"<?= $on(['panduan']) ?>><?= icon('book') ?> Panduan</a>
+            <a href="<?= e(url('akun')) ?>"<?= $on(['akun']) ?>><?= icon('user') ?> Akun saya</a>
             <?php if (Policy::isDev($user)): ?>
                 <div class="sep">Developer</div>
                 <a href="<?= e(url('activity')) ?>"<?= $on(['activity']) ?>><?= icon('activity') ?> Aktivitas</a>

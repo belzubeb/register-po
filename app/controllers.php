@@ -72,6 +72,7 @@ function dashboard_index()
             'counts' => Document::countsByStatus('1=1', []),
             'tanpaBukti' => Document::terbitTanpaBukti('1=1', []),
             'recent' => $recent,
+            'recentDocs' => Document::listRows('1=1', [], 8),
         ]);
         return;
     }
