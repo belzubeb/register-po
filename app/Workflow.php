@@ -1,4 +1,15 @@
 <?php
+/**
+ * Alur dokumen "Pengajuan dan Arsip" (tanpa approval di dalam sistem).
+ *
+ *   draft --[Terbitkan]--> terbit --[Unggah bukti + Tutup]--> closed
+ *                             |
+ *                             +--[Batalkan + alasan]--> batal
+ *
+ * Revisi (dari terbit) dan Buka kembali (dari closed) mengembalikan dokumen
+ * ke draft dengan nomor lama, revisi naik satu, dan isi sebelumnya disimpan
+ * di document_revisions.
+ */
 class Workflow
 {
     private static function need($d, $allowed)
@@ -8,77 +19,115 @@ class Workflow
         }
     }
 
-    /** Draft atau Revisi -> Menunggu Manager lokal. Nomor terbit saat pertama kali diajukan. */
-    public static function submit($d, $u)
+    /** Pastikan isi dokumen cukup sebelum nomor diterbitkan. */
+    private static function ensureContent($d)
     {
-        self::need($d, Document::EDITABLE);
         $c = DB::one('SELECT COUNT(*) AS c FROM document_items WHERE document_id = ?', [$d['id']]);
         if ($d['type'] === 'PO') {
             if ((int) $c['c'] === 0) { abort(422, 'Isi minimal satu barang.'); }
-        } elseif ((int) $c['c'] === 0 && !Sanitizer::hasContent(isset($d['body']) ? $d['body'] : '')) {
-            abort(422, 'Isi barang proposal belum diisi.');
+            return;
         }
+        if ((int) $c['c'] === 0 && !Sanitizer::hasContent(isset($d['body']) ? $d['body'] : '')) {
+            abort(422, 'Isi proposal belum diisi.');
+        }
+    }
+
+    /**
+     * Draft -> Terbit. Nomor memakai NumberGenerator saat pertama kali, di dalam
+     * transaksi + FOR UPDATE supaya tidak ada nomor kembar. Setelah ini dokumen
+     * langsung boleh diunduh/dicetak.
+     *
+     * @return string nomor dokumen
+     */
+    public static function terbitkan($d, $u)
+    {
+        self::need($d, ['draft']);
+        self::ensureContent($d);
 
         DB::tx(function () use ($d, $u) {
             $no = $d['number'];
             $seq = $d['seq'];
             $year = $d['year'];
             if (!$no) { list($seq, $year, $no) = NumberGenerator::next($d); }
-            DB::run('UPDATE documents SET status = ?, number = ?, seq = ?, year = ?, reject_reason = NULL, updated_at = ? WHERE id = ?',
-                ['pending_local', $no, $seq, $year, now_sql(), $d['id']]);
-            Document::log($d['id'], $u['id'], 'Diajukan', 'Rev. ' . $d['revision']);
+            DB::run('UPDATE documents SET status = ?, number = ?, seq = ?, year = ?, updated_at = ? WHERE id = ?',
+                ['terbit', $no, $seq, $year, now_sql(), $d['id']]);
+            Document::log($d['id'], $u['id'], 'Diterbitkan', 'Nomor ' . $no . ' (Rev. ' . $d['revision'] . ')');
         });
+
         $r = DB::one('SELECT number FROM documents WHERE id = ?', [$d['id']]);
         return $r['number'];
     }
 
-    /** Satu-satunya approval digital. Setelah ini PDF boleh diunduh. */
-    public static function approveLocal($d, $u)
+    /**
+     * Terbit / draft bernomor -> Batal. Nomor tetap tercatat, alasan wajib.
+     */
+    public static function batalkan($d, $u, $reason)
     {
-        self::need($d, ['pending_local']);
-        DB::run('UPDATE documents SET status = ?, local_by = ?, local_at = ?, updated_at = ? WHERE id = ?',
-            ['approved_local', $u['id'], now_sql(), now_sql(), $d['id']]);
-        Document::log($d['id'], $u['id'], 'Disetujui Manager lokal');
+        self::need($d, ['draft', 'terbit']);
+        if (empty($d['number'])) {
+            abort(422, 'Draft yang belum bernomor sebaiknya dihapus, bukan dibatalkan.');
+        }
+        $reason = trim((string) $reason);
+        if ($reason === '') { abort(422, 'Alasan pembatalan wajib diisi.'); }
+
+        DB::run('UPDATE documents SET status = ?, cancel_reason = ?, updated_at = ? WHERE id = ?',
+            ['batal', $reason, now_sql(), $d['id']]);
+        Document::log($d['id'], $u['id'], 'Dibatalkan', $reason);
     }
 
-    public static function rejectLocal($d, $u, $reason)
+    /**
+     * Terbit -> Closed. Wajib sudah ada minimal satu bukti tanda tangan.
+     */
+    public static function tutup($d, $u)
     {
-        self::need($d, ['pending_local']);
-        DB::run('UPDATE documents SET status = ?, reject_reason = ?, updated_at = ? WHERE id = ?',
-            ['rejected_local', $reason, now_sql(), $d['id']]);
-        Document::log($d['id'], $u['id'], 'Ditolak Manager lokal', $reason);
+        self::need($d, ['terbit']);
+        $jumlah = Document::attachmentCount($d['id']);
+        if ($jumlah === 0) {
+            abort(422, 'Unggah minimal satu bukti tanda tangan sebelum menutup dokumen.');
+        }
+
+        DB::run('UPDATE documents SET status = ?, updated_at = ? WHERE id = ?',
+            ['closed', now_sql(), $d['id']]);
+        Document::log($d['id'], $u['id'], 'Ditutup', 'Bukti tanda tangan: ' . $jumlah . ' berkas (Rev. ' . $d['revision'] . ')');
     }
 
-    /** Admin mencatat hasil approval Korea (dilakukan di luar sistem). */
-    public static function recordKorea($d, $u, $result, $note)
-    {
-        self::need($d, ['approved_local']);
-        if (!in_array($result, ['approved', 'rejected'], true)) { abort(422, 'Hasil Korea tidak valid.'); }
-        if ($result === 'rejected' && trim((string) $note) === '') { abort(422, 'Alasan penolakan Korea wajib diisi.'); }
-
-        DB::run('UPDATE documents SET status = ?, korea_result = ?, korea_by = ?, korea_at = ?, korea_note = ?, reject_reason = ?, updated_at = ? WHERE id = ?',
-            [$result === 'approved' ? 'approved' : 'rejected_korea', $result, $u['id'], now_sql(), $note ?: null,
-             $result === 'rejected' ? $note : null, now_sql(), $d['id']]);
-        Document::log($d['id'], $u['id'], $result === 'approved' ? 'Korea menyetujui (dicatat)' : 'Korea menolak (dicatat)', $note ?: null);
-    }
-
-    /** Revisi sebelum maupun sesudah disetujui. Nomor tetap, revisi naik, approval diulang. */
-    public static function revise($d, $u, $reason)
+    /** Terbit -> Draft (revisi). Nomor tetap, revisi naik, isi lama disimpan. */
+    public static function revisi($d, $u, $reason)
     {
         self::need($d, Document::REVISABLE);
-        DB::tx(function () use ($d, $u, $reason) {
+        self::reopen($d, $u, $reason, 'Revisi dimulai');
+    }
+
+    /** Closed -> Draft (buka kembali). Bukti lama tetap tersimpan. */
+    public static function bukaKembali($d, $u, $reason)
+    {
+        self::need($d, Document::REOPENABLE);
+        self::reopen($d, $u, $reason, 'Dibuka kembali');
+    }
+
+    private static function reopen($d, $u, $reason, $label)
+    {
+        $reason = trim((string) $reason);
+        if ($reason === '') { abort(422, 'Alasan wajib diisi.'); }
+
+        DB::tx(function () use ($d, $u, $reason, $label) {
             $snapshot = [
-                'status' => $d['status'], 'subject' => $d['subject'], 'vendor' => $d['vendor'],
-                'vendor_address' => isset($d['vendor_address']) ? $d['vendor_address'] : null, 'body' => isset($d['body']) ? $d['body'] : null,
-                'pay_type' => $d['pay_type'], 'discount' => isset($d['discount']) ? $d['discount'] : 0, 'w5' => Document::w5($d), 'items' => Document::items($d['id']),
-                'local_at' => $d['local_at'], 'korea_result' => $d['korea_result'],
+                'status'         => $d['status'],
+                'subject'        => $d['subject'],
+                'vendor'         => $d['vendor'],
+                'vendor_address' => isset($d['vendor_address']) ? $d['vendor_address'] : null,
+                'body'           => isset($d['body']) ? $d['body'] : null,
+                'pay_type'       => $d['pay_type'],
+                'discount'       => isset($d['discount']) ? $d['discount'] : 0,
+                'w5'             => Document::w5($d),
+                'items'          => Document::items($d['id']),
+                'attachments'    => array_map(function ($a) { return $a['stored_name']; }, Document::attachments($d['id'])),
             ];
             DB::run('INSERT INTO document_revisions (document_id, revision, snapshot, reason, created_by, created_at) VALUES (?,?,?,?,?,?)',
                 [$d['id'], $d['revision'], json_encode($snapshot, JSON_UNESCAPED_UNICODE), $reason, $u['id'], now_sql()]);
-            DB::run('UPDATE documents SET revision = revision + 1, status = ?, local_by = NULL, local_at = NULL,
-                     korea_result = NULL, korea_by = NULL, korea_at = NULL, korea_note = NULL, reject_reason = NULL, updated_at = ? WHERE id = ?',
-                ['revision', now_sql(), $d['id']]);
-            Document::log($d['id'], $u['id'], 'Revisi dimulai (Rev. ' . ($d['revision'] + 1) . ')', $reason);
+            DB::run('UPDATE documents SET revision = revision + 1, status = ?, updated_at = ? WHERE id = ?',
+                ['draft', now_sql(), $d['id']]);
+            Document::log($d['id'], $u['id'], $label . ' (Rev. ' . ($d['revision'] + 1) . ')', $reason);
         });
     }
 }
