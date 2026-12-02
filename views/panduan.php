@@ -1,5 +1,5 @@
 <?php
-// Teks panduan per role. **tebal** diubah jadi huruf tebal; sisanya di-escape.
+// Teks panduan per peran. **tebal** jadi huruf tebal; `kode` jadi monospace.
 $g = function ($s) { return preg_replace(['/\*\*(.+?)\*\*/', '/`(.+?)`/'], ['<b>$1</b>', '<code>$1</code>'], e($s)); };
 $chip = function ($s) { return '<span class="t t-' . e($s) . '">' . e(Document::statusLabel($s)) . '</span>'; };
 
@@ -7,88 +7,73 @@ $guide = [
     'admin' => [
         'label' => 'Admin dept',
         'title' => 'Panduan Admin Departemen',
-        'summary' => 'Lu yang bikin dokumen, mengajukan ke Manager, mencatat hasil Korea, dan mengunduh PDF untuk ditandatangani.',
+        'summary' => 'Lu yang membuat pengajuan (PO/Proposal), menerbitkan nomor, mengunggah bukti tanda tangan, dan menutup arsipnya.',
         'can' => [
             'Membuat PO dan Proposal untuk departemen lu',
-            'Mengubah dokumen selama berstatus Draft atau Revisi',
-            'Mengajukan dokumen (nomor terbit saat diajukan)',
+            'Mengubah dokumen selama masih **Draft**',
+            'Menerbitkan nomor dokumen secara otomatis',
+            'Mengunduh dan mencetak PDF setelah dokumen terbit',
+            'Mengunggah bukti tanda tangan (boleh lebih dari satu berkas)',
+            'Menutup dokumen setelah bukti tanda tangan diunggah',
+            'Memulai revisi dan membuka kembali dokumen',
+            'Membatalkan dokumen bernomor dengan alasan wajib',
             'Menghapus draft yang belum bernomor',
-            'Mencatat hasil approval Korea',
-            'Memulai revisi dokumen (Rev. naik, nomor tetap)',
-            'Mengunduh PDF setelah disetujui Manager lokal',
+            'Mengganti password sendiri lewat menu **Akun saya**',
         ],
         'cannot' => [
-            'Menyetujui atau menolak sebagai Manager',
             'Melihat atau mengubah dokumen departemen lain',
-            'Mengunduh PDF sebelum Manager menyetujui',
-            'Mengelola pengguna dan melihat log aktivitas',
+            'Membuka menu Aktivitas atau Pengguna (khusus Developer)',
+            'Menghapus dokumen yang sudah punya nomor',
         ],
         'steps' => [
-            ['Buat dokumen baru', 'Klik **Dokumen baru** di menu kiri, pilih jenis **PO** atau **Proposal**, lalu isi prioritas dan dept terkait (kalau ada).', ''],
-            ['Isi PO', 'Isi **Vendor** dan **Alamat vendor** (alamat tampil di bawah nama vendor pada PO), tipe bayar, lalu tabel barang: nama, qty, satuan, harga. Total terhitung otomatis. Rujukan proposal boleh dikosongkan untuk pembelian langsung.', 'Alamat vendor maksimal 500 karakter dan boleh dikosongkan.'],
-            ['Isi Proposal', 'Isi **Subjek**, lalu bagian **Barang proposal** di editor WYSIWYG: ketik bebas, buat tabel, daftar, dan tambah gambar (tempel, seret, atau tombol gambar). Lengkapi juga isian 5W1H.', 'Total biaya nggak dihitung otomatis di proposal. Tulis sendiri di tabel editor.'],
+            ['Buat dokumen', 'Klik **Dokumen baru** di menu kiri, pilih jenis **PO** atau **Proposal**, lalu isi prioritas dan dept terkait kalau ada.', 'Dokumen baru selalu mulai sebagai draft dan belum bernomor.'],
+            ['Isi PO', 'Isi **Vendor** dan **Alamat vendor**, tipe bayar, lalu tabel barang: nama, qty, satuan, harga. Total dihitung otomatis setelah diskon. Rujukan proposal boleh dikosongkan untuk pembelian langsung.', 'Alamat vendor maksimal 500 karakter.'],
+            ['Isi Proposal', 'Isi **Subjek**, lalu bagian **Barang proposal** di editor WYSIWYG: teks, tabel, daftar, dan gambar. Lengkapi juga isian 5W1H.', 'Gambar otomatis dikecilkan supaya dokumen tidak berat.'],
             ['Simpan draft', 'Klik **Simpan draft**. Dokumen masih bebas diubah dan belum punya nomor.', ''],
-            ['Ajukan', 'Buka detail dokumen, klik **Ajukan**. Nomor terbit dan status jadi **Menunggu Manager lokal**. Setelah ini dokumen terkunci dari pengeditan.', 'Salah isi setelah diajukan? Pakai **Mulai revisi**, jangan bikin dokumen baru.'],
-            ['Download PDF dan tanda tangan', 'Setelah Manager setuju, tombol **Download PDF** aktif. PDF berkop surat, A4 potrait. Kolom nama dan tanda tangan sengaja kosong: cetak lalu isi tangan.', ''],
-            ['Catat hasil Korea', 'Saat statusnya **Disetujui Lokal**, tunggu keputusan Korea (di luar sistem), lalu catat di panel **Catat hasil approval Korea**: Disetujui, atau Ditolak dengan alasan wajib.', ''],
-            ['Revisi kalau perlu', 'Dokumen ditolak atau ada yang salah? Isi alasan di **Mulai revisi**. Nomor tetap, Rev. naik, ubah dokumen, lalu **Ajukan ulang**. Approval diulang dari awal dan PDF mati sampai disetujui lagi.', ''],
+            ['Terbitkan', 'Buka detail dokumen, klik **Terbitkan**. Sistem membuat nomor otomatis dengan format `urut/tgl/bln/DEPT[-DEPT_TERKAIT]/tahun`. Status jadi **Terbit** dan PDF langsung bisa diunduh.', 'Nomor dibuat per departemen, per jenis, dan reset tiap tahun.'],
+            ['Download PDF dan tanda tangan', 'Klik **Download PDF**. PDF berkop surat, A4 portrait. Kolom nama dan tanda tangan sengaja kosong: cetak lalu isi tangan.', 'Kalau Dompdf belum terpasang, aplikasi membuka halaman siap cetak; pilih Simpan sebagai PDF.'],
+            ['Unggah bukti tanda tangan', 'Setelah ditandatangani, unggah hasil scan/foto lewat panel **Bukti tanda tangan**. Boleh lebih dari satu berkas.', 'Maksimal 10 MB per berkas dan 10 berkas per dokumen.'],
+            ['Tutup dokumen', 'Kalau bukti sudah lengkap, klik **Tutup dokumen**. Status jadi **Closed** dan arsip dianggap selesai.', 'Tutup hanya bisa kalau minimal satu bukti sudah diunggah.'],
+            ['Revisi atau buka kembali', 'Ada yang salah? Pakai **Mulai revisi** (dari Terbit) atau **Buka kembali** (dari Closed) dengan alasan wajib. Nomor tetap, Rev. naik satu, lalu terbitkan ulang.', 'Isi dan bukti lama tetap tersimpan di riwayat.'],
+            ['Batalkan kalau perlu', 'Kalau dokumen memang tidak dipakai, klik **Batalkan** dan isi alasan. Nomor tetap tercatat dan tidak dipakai lagi, tapi PDF tidak bisa diunduh.', 'Hanya draft tanpa nomor yang boleh dihapus.'],
         ],
         'faq' => [
-            ['Kenapa tombol Download PDF nggak aktif?', 'PDF hanya aktif setelah Manager lokal menyetujui. Status harus Disetujui Lokal atau Disetujui.'],
-            ['Nomor dokumen kok belum ada?', 'Nomor terbit saat dokumen diajukan, bukan saat draft.'],
-            ['Gambar di proposal nggak muncul di PDF?', 'Gambar harus ditempel, diseret, atau diupload lewat editor. Gambar yang hanya ditaut lewat URL internet dibuang.'],
-            ['Simpan proposal gagal setelah banyak gambar?', 'Isi proposal maksimal 8 MB. Kecilkan atau kurangi gambar. Kalau tetap gagal, minta Developer cek `post_max_size` dan `max_allowed_packet`.'],
-        ],
-    ],
-    'manager' => [
-        'label' => 'Manager lokal',
-        'title' => 'Panduan Manager Lokal',
-        'summary' => 'Lu memeriksa dokumen yang diajukan Admin departemen lu, lalu menyetujui atau menolaknya.',
-        'can' => [
-            'Melihat dokumen departemen lu dan yang terkait ke dept lu',
-            'Menyetujui dokumen berstatus Menunggu Manager lokal',
-            'Menolak dokumen dengan alasan yang jelas',
-            'Mengunduh PDF setelah dokumen disetujui',
-        ],
-        'cannot' => [
-            'Membuat atau mengubah dokumen',
-            'Mencatat hasil Korea atau memulai revisi (tugas Admin)',
-            'Melihat dokumen departemen lain yang nggak terkait',
-        ],
-        'steps' => [
-            ['Buka Dashboard', 'Daftar **Menunggu persetujuan** tampil di dashboard. Klik nomor dokumen untuk membukanya.', ''],
-            ['Periksa isi dokumen', 'Cek vendor dan alamat (PO), barang, harga, total, prioritas. Untuk proposal, baca subjek, 5W1H, dan isi barang proposal.', ''],
-            ['Setujui', 'Klik **Setuju (Manager lokal)**. Status jadi **Disetujui Lokal** dan Admin bisa mengunduh PDF. Persetujuan ini tercatat di log aktivitas, bukan dicetak di PDF.', 'PDF nggak memuat tulisan "disetujui digital". Tanda tangan Manager dilakukan manual di kertas.'],
-            ['Atau tolak', 'Isi **alasan penolakan** (wajib) lalu klik **Tolak dokumen**. Admin akan melihat alasannya dan memulai revisi.', ''],
-        ],
-        'faq' => [
-            ['Dokumen yang gue setujui bisa dibatalkan?', 'Nggak langsung. Admin bisa memulai revisi, dan persetujuan Manager akan diulang dari awal.'],
-            ['Kenapa isi barang proposal nggak tampil?', 'Isi proposal hanya terlihat oleh departemen pemilik dokumen karena bisa memuat harga.'],
+            ['Kenapa tombol Download PDF belum aktif?', 'PDF hanya aktif saat status Terbit atau Closed. Draft masih belum bernomor.'],
+            ['Nomor dokumen dibuat manual?', 'Tidak. Nomor otomatis dibuat saat klik Terbitkan, dengan urutan per departemen, per jenis, dan reset tiap tahun.'],
+            ['Bisa hapus nomor yang sudah terbit?', 'Tidak. Nomor yang sudah terbit hanya bisa dibatalkan dengan alasan, dan nomornya tetap tercatat.'],
+            ['Bukti tanda tangan boleh berapa berkas?', 'Maksimal 10 berkas per dokumen, masing-masing maksimal 10 MB. Jenis yang diterima: PDF, gambar, DOC/DOCX, XLS/XLSX, dan ZIP.'],
+            ['Nomor berubah setelah revisi?', 'Tidak. Nomor tetap; hanya nomor revisi (Rev.) yang naik.'],
+            ['Lupa atau mau ganti password?', 'Buka menu **Akun saya** di sidebar, masukkan password lama dan password baru.'],
         ],
     ],
     'dev' => [
         'label' => 'Developer',
         'title' => 'Panduan Developer',
-        'summary' => 'Lu mengawasi seluruh sistem: semua departemen, log aktivitas, dan akun pengguna. Lu nggak ikut alur persetujuan.',
+        'summary' => 'Lu memantau seluruh dokumen lintas departemen dan mengelola akun. Lu tidak ikut membuat atau mengubah dokumen.',
         'can' => [
-            'Melihat semua dokumen lintas departemen, lengkap dengan harga',
-            'Membuka halaman Aktivitas (log seluruh tindakan)',
-            'Membuat akun pengguna (Admin, Manager, Developer)',
-            'Mengunduh PDF dokumen yang sudah disetujui',
+            'Melihat semua dokumen dari semua departemen, lengkap dengan harga',
+            'Mengunduh dan mencetak PDF dokumen berstatus Terbit atau Closed',
+            'Membuka halaman **Aktivitas** (log seluruh tindakan)',
+            'Menambah, mengubah, dan mereset password akun',
+            'Mengganti password sendiri lewat menu **Akun saya**',
         ],
         'cannot' => [
-            'Membuat, mengajukan, menyetujui, atau merevisi dokumen',
-            'Mengubah password pengguna lewat menu (belum tersedia)',
+            'Membuat, mengubah, menerbitkan, atau menghapus dokumen',
+            'Mengunggah bukti tanda tangan atau menutup dokumen',
+            'Membatalkan atau merevisi dokumen',
         ],
         'steps' => [
-            ['Pantau Dashboard', 'Dashboard developer menampilkan jumlah dokumen per status dan aktivitas terbaru dari semua departemen.', ''],
-            ['Audit lewat Aktivitas', 'Menu **Aktivitas** mencatat siapa melakukan apa dan kapan: diajukan, disetujui, ditolak, PDF diunduh, revisi.', ''],
-            ['Tambah pengguna', 'Menu **Pengguna**: isi nama, email, password (minimal 8 karakter), peran, dan departemen. Admin dan Manager wajib punya departemen.', 'Hapus atau ganti password akun contoh (`password`) sebelum dipakai sungguhan.'],
-            ['Pemeliharaan', 'Matikan `debug` di `app/config.php` saat produksi, pakai HTTPS (wajib untuk install PWA), dan backup database berkala.', 'Setelah update versi, jalankan file migrasi SQL yang disertakan sekali saja.'],
+            ['Pantau Dashboard', 'Dashboard Developer menampilkan jumlah dokumen per status dari semua departemen, dokumen terbaru, dan aktivitas terakhir.', ''],
+            ['Telusuri dokumen', 'Menu **Dokumen** bisa difilter per jenis, status, tahun, departemen, dan dokumen terbit yang belum ada buktinya.', ''],
+            ['Audit lewat Aktivitas', 'Menu **Aktivitas** mencatat siapa melakukan apa dan kapan: dibuat, diterbitkan, bukti diunggah, ditutup, dibatalkan, direvisi, PDF diunduh.', ''],
+            ['Kelola akun', 'Menu **Pengguna**: tambah akun, ubah nama/email/peran/departemen, atau reset password. Admin wajib punya departemen; Developer tidak.', ''],
+            ['Pemeliharaan', 'Matikan `debug` di `app/config.php` saat produksi, pakai HTTPS, dan backup database serta folder `storage/attachments` berkala.', 'Setelah update versi, jalankan file migrasi SQL yang disertakan sekali saja.'],
         ],
         'faq' => [
-            ['Install aplikasi ke HP (PWA) nggak muncul?', 'Butuh HTTPS atau localhost, manifest dan service worker harus terbaca. Buka lewat Chrome lalu pilih Install atau Tambahkan ke layar utama.'],
+            ['Akun contoh dari seed passwordnya apa?', 'Password semua akun seed adalah `ganti-ini-2026`. Ganti sebelum dipakai sungguhan lewat menu Pengguna atau Akun saya.'],
             ['PDF jadi halaman cetak, bukan file?', 'Dompdf belum terpasang. Jalankan `composer install` di folder proyek. Tanpa itu, aplikasi memakai cadangan cetak browser.'],
+            ['Install aplikasi ke HP (PWA) nggak muncul?', 'Butuh HTTPS atau localhost. Buka lewat Chrome lalu pilih Install atau Tambahkan ke layar utama.'],
+            ['Di mana file bukti tanda tangan disimpan?', 'Di folder `storage/attachments/` (di luar `public`), dengan nama acak. Akses hanya lewat aplikasi setelah login.'],
         ],
     ],
 ];
@@ -147,27 +132,22 @@ $G = $guide[$role];
     <div class="card-h"><h2>Alur dokumen</h2></div>
     <div class="card-b stack">
         <div class="flow">
-            <?= $chip('draft') ?><span class="arr">&rarr; Ajukan &rarr;</span>
-            <?= $chip('pending_local') ?><span class="arr">&rarr; Setuju &rarr;</span>
-            <?= $chip('approved_local') ?><span class="arr">&rarr; Catat Korea &rarr;</span>
-            <?= $chip('approved') ?>
+            <?= $chip('draft') ?><span class="arr">&rarr; Terbitkan &rarr;</span>
+            <?= $chip('terbit') ?><span class="arr">&rarr; Unggah bukti + Tutup &rarr;</span>
+            <?= $chip('closed') ?>
         </div>
         <div class="flow">
-            <?= $chip('rejected_local') ?><span class="arr">atau</span><?= $chip('rejected_korea') ?>
-            <span class="arr">&rarr; Mulai revisi &rarr;</span><?= $chip('revision') ?>
-            <span class="arr">&rarr; Ajukan ulang &rarr;</span><?= $chip('pending_local') ?>
+            <?= $chip('draft') ?><span class="arr">atau</span><?= $chip('terbit') ?>
+            <span class="arr">&rarr; Batalkan + alasan &rarr;</span><?= $chip('batal') ?>
         </div>
-        <div class="callout">Revisi: <b>nomor tetap</b>, Rev. naik satu, approval diulang dari awal, dan PDF nonaktif sampai disetujui lagi.</div>
+        <div class="callout">Revisi: <b>nomor tetap</b>, Rev. naik satu, isi lama disimpan. <b>Closed</b> bisa dibuka kembali lewat revisi dengan alasan wajib.</div>
         <div class="tw"><table>
-            <thead><tr><th>Status</th><th>Artinya</th><th>PDF</th></tr></thead>
+            <thead><tr><th>Status</th><th>Artinya</th><th>PDF</th><th>Bisa diubah</th></tr></thead>
             <tbody>
-                <tr><td><?= $chip('draft') ?></td><td>Masih disusun, belum bernomor</td><td>Belum</td></tr>
-                <tr><td><?= $chip('pending_local') ?></td><td>Menunggu keputusan Manager</td><td>Belum</td></tr>
-                <tr><td><?= $chip('rejected_local') ?></td><td>Ditolak Manager, perlu revisi</td><td>Belum</td></tr>
-                <tr><td><?= $chip('approved_local') ?></td><td>Manager setuju, menunggu hasil Korea</td><td>Bisa</td></tr>
-                <tr><td><?= $chip('rejected_korea') ?></td><td>Korea menolak, perlu revisi</td><td>Belum</td></tr>
-                <tr><td><?= $chip('approved') ?></td><td>Final, disetujui Korea</td><td>Bisa</td></tr>
-                <tr><td><?= $chip('revision') ?></td><td>Sedang direvisi oleh Admin</td><td>Belum</td></tr>
+                <tr><td><?= $chip('draft') ?></td><td>Masih disusun; draft baru belum bernomor</td><td>Belum</td><td>Ya</td></tr>
+                <tr><td><?= $chip('terbit') ?></td><td>Nomor sudah terbit, menunggu bukti tanda tangan</td><td>Bisa</td><td>Tidak (lewat revisi)</td></tr>
+                <tr><td><?= $chip('closed') ?></td><td>Bukti tanda tangan sudah diunggah, arsip selesai</td><td>Bisa</td><td>Tidak (lewat buka kembali)</td></tr>
+                <tr><td><?= $chip('batal') ?></td><td>Dibatalkan dengan alasan; nomor tetap tercatat</td><td>Tidak</td><td>Tidak</td></tr>
             </tbody>
         </table></div>
     </div>
