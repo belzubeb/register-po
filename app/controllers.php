@@ -329,6 +329,7 @@ function documents_show()
         'revisions' => DB::all('SELECT r.*, u.name AS user_name FROM document_revisions r LEFT JOIN users u ON u.id = r.created_by WHERE r.document_id = ? ORDER BY r.revision DESC', [$d['id']]),
         'logs' => DB::all('SELECT l.*, u.name AS user_name FROM activity_logs l LEFT JOIN users u ON u.id = l.user_id WHERE l.document_id = ? ORDER BY l.id DESC', [$d['id']]),
         'can' => [
+            'view'      => Policy::view($u, $d),
             'update'    => Policy::update($u, $d),
             'delete'    => Policy::delete($u, $d),
             'terbitkan' => Policy::terbitkan($u, $d),
@@ -337,6 +338,7 @@ function documents_show()
             'revisi'    => Policy::revisi($u, $d),
             'reopen'    => Policy::bukaKembali($u, $d),
             'upload'    => Policy::uploadBukti($u, $d),
+            'hapusBukti'=> Policy::hapusBukti($u, $d),
             'download'  => Policy::download($u, $d),
             'prices'    => Policy::seePrices($u, $d),
         ],
@@ -428,6 +430,84 @@ function documents_download()
     }
     // Cadangan kalau Dompdf belum terpasang: halaman siap cetak (pilih "Simpan sebagai PDF").
     render('pdf', $data + ['print' => true], null);
+}
+
+/* ---------- bukti tanda tangan ---------- */
+function documents_bukti_upload()
+{
+    $d = load_doc(post('id', 0));
+    authorize('uploadBukti', $d);
+    $u = Auth::user();
+
+    $files = Attachment::incoming('bukti');
+    if (!$files) {
+        flash_set('errors', 'Pilih minimal satu berkas bukti tanda tangan.');
+        redirect('documents/show', ['id' => $d['id']]);
+    }
+
+    $saved = 0;
+    $errors = [];
+    foreach ($files as $f) {
+        try {
+            Attachment::store($d, $f, $u);
+            $saved++;
+        } catch (RuntimeException $e) {
+            $label = isset($f['name']) ? basename((string) $f['name']) : 'Berkas';
+            $errors[] = $label . ': ' . $e->getMessage();
+        } catch (Throwable $e) {
+            error_log('Upload bukti gagal: ' . (string) $e);
+            $label = isset($f['name']) ? basename((string) $f['name']) : 'Berkas';
+            $errors[] = $label . ': gagal disimpan karena kesalahan server.';
+        }
+    }
+
+    foreach ($errors as $m) { flash_set('errors', $m); }
+    if ($saved > 0) {
+        flash_set('ok', $saved . ' bukti tanda tangan berhasil diunggah.');
+    }
+    redirect('documents/show', ['id' => $d['id']]);
+}
+
+function documents_bukti_download()
+{
+    $att = Attachment::find(isset($_GET['id']) ? $_GET['id'] : 0);
+    if (!$att) { abort(404, 'Berkas bukti tidak ditemukan.'); }
+    $d = load_doc($att['document_id']);
+    $path = Attachment::path($att);
+    if ($path === null) { abort(404, 'Berkas bukti tidak ditemukan di server.'); }
+
+    Document::log($d['id'], Auth::user()['id'], 'Bukti diunduh', $att['original_name']);
+
+    $name = (string) $att['original_name'];
+    $fallback = preg_replace('/[^\x20-\x7E]/', '_', $name);
+    $fallback = str_replace(['"', '\\', "\r", "\n"], '_', $fallback);
+    if ($fallback === '') { $fallback = 'bukti'; }
+
+    header('Content-Type: ' . ($att['mime'] ?: 'application/octet-stream'));
+    header('X-Content-Type-Options: nosniff');
+    header('Content-Disposition: attachment; filename="' . $fallback . '"; filename*=UTF-8\'\'' . rawurlencode($name));
+    header('Content-Length: ' . filesize($path));
+    header('Cache-Control: private, no-store');
+    header('Pragma: no-cache');
+    readfile($path);
+    exit;
+}
+
+function documents_bukti_delete()
+{
+    $att = Attachment::find(post('id', 0));
+    if (!$att) { abort(404, 'Berkas bukti tidak ditemukan.'); }
+    $d = load_doc($att['document_id']);
+    authorize('hapusBukti', $d);
+
+    if ($d['status'] === 'closed' && Document::attachmentCount($d['id']) <= 1) {
+        flash_set('errors', 'Dokumen closed harus menyisakan minimal satu bukti tanda tangan.');
+        redirect('documents/show', ['id' => $d['id']]);
+    }
+
+    Attachment::delete($att, Auth::user());
+    flash_set('ok', 'Bukti tanda tangan dihapus.');
+    redirect('documents/show', ['id' => $d['id']]);
 }
 
 /* ---------- panduan ---------- */
