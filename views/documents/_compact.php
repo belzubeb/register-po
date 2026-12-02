@@ -3,7 +3,7 @@
         <li>
             <div class="grow">
                 <a href="<?= e(url('documents/show', ['id' => $d['id']])) ?>" class="num"><?= e($d['number'] ?: 'Draft #' . $d['id']) ?></a>
-                <span><?= e(Document::typeLabel($d)) ?> &middot; <?= e($d['vendor'] ?: $d['subject']) ?></span>
+                <span><?= e(Document::typeLabel($d)) ?> &middot; <?= e($d['vendor'] ?: $d['subject']) ?> &middot; <?= e($d['dept_code']) ?></span>
             </div>
             <span class="t t-<?= e($d['status']) ?>"><?= e(Document::statusLabel($d['status'])) ?></span>
         </li>
