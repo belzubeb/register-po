@@ -1,15 +1,10 @@
 <?php
-$u = Auth::user();
 $id = (int) $d['id'];
 $hasNumber = !empty($d['number']);
 $attach = count($attachments);
 $isBatal = $d['status'] === 'batal';
-$fs = function ($b) {
-    $b = (int) $b;
-    if ($b >= 1048576) { return round($b / 1048576, 1) . ' MB'; }
-    if ($b >= 1024) { return round($b / 1024) . ' KB'; }
-    return $b . ' B';
-};
+$canDeleteAtt = $can['hapusBukti'] && !($d['status'] === 'closed' && $attach <= 1);
+$accept = '.' . implode(',.', Attachment::allowedExt());
 ?>
 <a class="back" href="<?= e(url('documents')) ?>">&larr; Kembali ke daftar</a>
 
@@ -97,15 +92,43 @@ $fs = function ($b) {
         <section class="card">
             <div class="card-h"><h2>Bukti tanda tangan</h2><span class="mut small"><?= $attach ?> berkas</span></div>
             <div class="card-b">
+                <?php if ($can['upload']): ?>
+                    <form method="POST" action="<?= e(url('documents/bukti/upload')) ?>" enctype="multipart/form-data" class="stack" style="margin-bottom:1.25rem">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="id" value="<?= $id ?>">
+                        <div>
+                            <label for="bukti">Unggah bukti tanda tangan</label>
+                            <input id="bukti" type="file" name="bukti[]" accept="<?= e($accept) ?>" multiple required>
+                            <div class="hint">
+                                Boleh lebih dari satu berkas. Maksimal <?= e(Attachment::human(Attachment::maxBytes())) ?> per berkas
+                                dan <?= (int) Attachment::maxCount() ?> berkas per dokumen.
+                                Jenis: <?= e(strtoupper(implode(', ', Attachment::allowedExt()))) ?>.
+                            </div>
+                        </div>
+                        <div><button type="submit" class="btn p"><?= icon('plus') ?> Unggah bukti</button></div>
+                    </form>
+                <?php endif; ?>
+
                 <?php if ($attachments): ?>
                     <div class="tw"><table>
-                        <thead><tr><th>Berkas</th><th class="r">Ukuran</th><th>Diunggah</th></tr></thead>
+                        <thead><tr><th>Berkas</th><th class="r">Ukuran</th><th>Diunggah</th><th>Aksi</th></tr></thead>
                         <tbody>
                         <?php foreach ($attachments as $a): ?>
                             <tr>
                                 <td><?= e($a['original_name']) ?></td>
-                                <td class="r num"><?= e($fs($a['size'])) ?></td>
+                                <td class="r num"><?= e(Attachment::human($a['size'])) ?></td>
                                 <td><?= e($a['user_name'] ?: '-') ?><div class="mut small"><?= e(fmt_dt($a['uploaded_at'])) ?></div></td>
+                                <td>
+                                    <?php if ($can['view']): ?>
+                                        <a class="small" href="<?= e(url('documents/bukti/download', ['id' => $a['id']])) ?>">Unduh</a>
+                                    <?php endif; ?>
+                                    <?php if ($canDeleteAtt): ?>
+                                        <form method="POST" action="<?= e(url('documents/bukti/delete')) ?>" style="display:inline" onsubmit="return confirm('Hapus bukti ini?')">
+                                            <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $a['id'] ?>">
+                                            <button type="submit" class="btn sm d" style="margin-left:.4rem">Hapus</button>
+                                        </form>
+                                    <?php endif; ?>
+                                </td>
                             </tr>
                         <?php endforeach; ?>
                         </tbody>
