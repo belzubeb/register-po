@@ -217,42 +217,15 @@ $accept = '.' . implode(',.', Attachment::allowedExt());
                 <?php endif; ?>
 
                 <?php if ($can['revisi']): ?>
-                    <details class="sub-form">
-                        <summary>Mulai revisi</summary>
-                        <form method="POST" action="<?= e(url('documents/revise')) ?>">
-                            <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>">
-                            <div class="hint">Nomor tetap, revisi naik satu. Isi sebelumnya disimpan.</div>
-                            <label for="rv">Alasan revisi (wajib)</label>
-                            <textarea id="rv" name="reason" required></textarea>
-                            <button class="btn block">Mulai revisi</button>
-                        </form>
-                    </details>
+                    <button type="button" class="btn block" command="show-modal" commandfor="modal-revise"><?= icon('edit') ?> Mulai revisi</button>
                 <?php endif; ?>
 
                 <?php if ($can['reopen']): ?>
-                    <details class="sub-form">
-                        <summary>Buka kembali</summary>
-                        <form method="POST" action="<?= e(url('documents/bukakembali')) ?>">
-                            <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>">
-                            <div class="hint">Dokumen kembali ke draft. Revisi naik satu, bukti lama tetap tersimpan.</div>
-                            <label for="bk">Alasan dibuka kembali (wajib)</label>
-                            <textarea id="bk" name="reason" required></textarea>
-                            <button class="btn block">Buka kembali</button>
-                        </form>
-                    </details>
+                    <button type="button" class="btn block" command="show-modal" commandfor="modal-reopen"><?= icon('edit') ?> Buka kembali</button>
                 <?php endif; ?>
 
                 <?php if ($can['batalkan']): ?>
-                    <details class="sub-form">
-                        <summary>Batalkan dokumen</summary>
-                        <form method="POST" action="<?= e(url('documents/batalkan')) ?>">
-                            <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>">
-                            <div class="hint">Nomor tetap tercatat dan tidak dipakai lagi. PDF tidak bisa diunduh.</div>
-                            <label for="bt">Alasan pembatalan (wajib)</label>
-                            <textarea id="bt" name="reason" required></textarea>
-                            <button class="btn d block">Batalkan</button>
-                        </form>
-                    </details>
+                    <button type="button" class="btn d block" command="show-modal" commandfor="modal-cancel"><?= icon('alert') ?> Batalkan dokumen</button>
                 <?php endif; ?>
 
                 <?php if ($can['delete']): ?>
@@ -276,3 +249,72 @@ $accept = '.' . implode(',.', Attachment::allowedExt());
         <?php endif; ?>
     </aside>
 </div>
+
+<?php if ($can['revisi']): ?>
+<dialog id="modal-revise" class="modal" aria-labelledby="modal-revise-title" closedby="any">
+    <div class="modal-h">
+        <h1 id="modal-revise-title">Mulai revisi dokumen</h1>
+        <button type="button" class="modal-x" command="close" commandfor="modal-revise" aria-label="Tutup">&times;</button>
+    </div>
+    <form method="POST" action="<?= e(url('documents/revise')) ?>">
+        <div class="modal-b stack">
+            <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>">
+            <p class="hint" style="margin:0">Nomor tetap, revisi naik satu. Isi sebelumnya disimpan.</p>
+            <div>
+                <label for="rv">Alasan revisi (wajib)</label>
+                <textarea id="rv" name="reason" required autofocus></textarea>
+            </div>
+        </div>
+        <div class="modal-f">
+            <button type="button" class="btn" command="close" commandfor="modal-revise">Batal</button>
+            <button type="submit" class="btn p">Mulai revisi</button>
+        </div>
+    </form>
+</dialog>
+<?php endif; ?>
+
+<?php if ($can['reopen']): ?>
+<dialog id="modal-reopen" class="modal" aria-labelledby="modal-reopen-title" closedby="any">
+    <div class="modal-h">
+        <h1 id="modal-reopen-title">Buka kembali dokumen</h1>
+        <button type="button" class="modal-x" command="close" commandfor="modal-reopen" aria-label="Tutup">&times;</button>
+    </div>
+    <form method="POST" action="<?= e(url('documents/bukakembali')) ?>">
+        <div class="modal-b stack">
+            <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>">
+            <p class="hint" style="margin:0">Dokumen kembali ke draft. Revisi naik satu, bukti lama tetap tersimpan.</p>
+            <div>
+                <label for="bk">Alasan dibuka kembali (wajib)</label>
+                <textarea id="bk" name="reason" required autofocus></textarea>
+            </div>
+        </div>
+        <div class="modal-f">
+            <button type="button" class="btn" command="close" commandfor="modal-reopen">Batal</button>
+            <button type="submit" class="btn p">Buka kembali</button>
+        </div>
+    </form>
+</dialog>
+<?php endif; ?>
+
+<?php if ($can['batalkan']): ?>
+<dialog id="modal-cancel" class="modal" aria-labelledby="modal-cancel-title" closedby="any">
+    <div class="modal-h">
+        <h1 id="modal-cancel-title">Batalkan dokumen</h1>
+        <button type="button" class="modal-x" command="close" commandfor="modal-cancel" aria-label="Tutup">&times;</button>
+    </div>
+    <form method="POST" action="<?= e(url('documents/batalkan')) ?>">
+        <div class="modal-b stack">
+            <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>">
+            <p class="hint" style="margin:0">Nomor tetap tercatat dan tidak dipakai lagi. PDF tidak bisa diunduh.</p>
+            <div>
+                <label for="bt">Alasan pembatalan (wajib)</label>
+                <textarea id="bt" name="reason" required></textarea>
+            </div>
+        </div>
+        <div class="modal-f">
+            <button type="button" class="btn" command="close" commandfor="modal-cancel" autofocus>Tutup</button>
+            <button type="submit" class="btn d">Batalkan dokumen</button>
+        </div>
+    </form>
+</dialog>
+<?php endif; ?>
