@@ -73,3 +73,14 @@ function icon($name) { return '<svg class="ic"><use href="#i-' . e($name) . '"/>
 
 function sel($cond) { return $cond ? ' selected' : ''; }
 function chk($cond) { return $cond ? ' checked' : ''; }
+
+function ini_bytes($val) {
+    $val = trim((string) $val);
+    if ($val === '' || $val === '-1') { return 0; }
+    $last = strtolower(substr($val, -1));
+    $num = (int) $val;
+    if ($last === 'g') { return $num * 1024 * 1024 * 1024; }
+    if ($last === 'm') { return $num * 1024 * 1024; }
+    if ($last === 'k') { return $num * 1024; }
+    return $num;
+}
