@@ -7,6 +7,12 @@ function base_path() {
 }
 function url($r, $params = []) { return base_path() . '/index.php?' . http_build_query(array_merge(['r' => $r], $params)); }
 function asset($p) { return base_path() . '/' . ltrim($p, '/'); }
+function asset_v($p) {
+    $clean = ltrim($p, '/');
+    $full = ROOT . '/public/' . $clean;
+    $v = is_file($full) ? filemtime($full) : false;
+    return asset($clean) . ($v ? '?v=' . $v : '');
+}
 function redirect($r, $params = []) { header('Location: ' . url($r, $params)); exit; }
 function back($fallback = 'dashboard') {
     $ref = isset($_SERVER['HTTP_REFERER']) ? $_SERVER['HTTP_REFERER'] : '';
