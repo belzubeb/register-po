@@ -172,7 +172,7 @@ $accept = '.' . implode(',.', Attachment::allowedExt());
                         <div class="mut small"><?= $hasNumber ? e($d['number']) . ' (Rev. ' . (int) $d['revision'] . ')' : 'Belum bernomor' ?></div></div></li>
                     <li class="<?= $attach > 0 ? 'done' : '' ?>"><span class="dot">3</span><div><b>Bukti tanda tangan</b>
                         <div class="mut small"><?= $attach > 0 ? $attach . ' berkas diunggah' : 'Belum ada bukti' ?></div></div></li>
-                    <li class="<?= $d['status'] === 'closed' ? 'done' : '' ?>"><span class="dot">4</span><div><b>Closed</b>
+                    <li class="<?= $d['status'] === 'closed' ? 'done' : '' ?>"><span class="dot">4</span><div><b>Selesai</b>
                         <div class="mut small"><?= $d['status'] === 'closed' ? 'Arsip lengkap' : 'Belum ditutup' ?></div></div></li>
                     <?php if ($isBatal): ?>
                         <li class="bad"><span class="dot">&times;</span><div><b>Dibatalkan</b><div class="mut small"><?= e($d['cancel_reason'] ?: '-') ?></div></div></li>
@@ -210,7 +210,7 @@ $accept = '.' . implode(',.', Attachment::allowedExt());
                 <?php if ($can['tutup']): ?>
                     <form method="POST" action="<?= e(url('documents/tutup')) ?>"
                           data-confirm-title="Tutup dokumen?"
-                          data-confirm-message="Pastikan seluruh bukti tanda tangan sudah lengkap. Status dokumen akan menjadi Closed."
+                          data-confirm-message="Pastikan seluruh bukti tanda tangan sudah lengkap. Status dokumen akan menjadi Selesai."
                           data-confirm-ok="Ya, tutup dokumen"
                           data-confirm-tone="primary">
                         <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>">

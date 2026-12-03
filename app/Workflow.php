@@ -76,7 +76,7 @@ class Workflow
     }
 
     /**
-     * Terbit -> Closed. Wajib sudah ada minimal satu bukti tanda tangan.
+     * Terbit -> Selesai (closed). Wajib sudah ada minimal satu bukti tanda tangan.
      */
     public static function tutup($d, $u)
     {

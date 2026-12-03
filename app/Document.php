@@ -13,7 +13,7 @@ class Document
     const STATUSES = [
         'draft'  => 'Draft',
         'terbit' => 'Terbit (menunggu bukti)',
-        'closed' => 'Closed',
+        'closed' => 'Selesai',
         'batal'  => 'Batal',
     ];
 

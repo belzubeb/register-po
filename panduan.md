@@ -9,7 +9,7 @@ Sistem Pengajuan dan Arsip (Proposal dan PO) PT WOOIN.
 - Menerbitkan nomor dokumen secara otomatis (**Terbit**).
 - Mengunduh dan mencetak PDF setelah dokumen terbit.
 - Mengunggah bukti tanda tangan, maksimal 10 berkas per dokumen.
-- Menutup dokumen (**Closed**) apabila minimal satu bukti telah diunggah.
+- Menutup dokumen (**Selesai**) apabila minimal satu bukti telah diunggah.
 - Merevisi, membuka kembali, atau membatalkan dokumen dengan menyertakan alasan.
 - Mengganti kata sandi melalui menu **Akun saya**.
 
@@ -19,10 +19,10 @@ Sistem Pengajuan dan Arsip (Proposal dan PO) PT WOOIN.
 
 1. **Draft**: dokumen baru belum bernomor dan masih dapat diubah atau dihapus.
 2. **Terbit**: nomor dokumen dibuat otomatis. PDF dapat diunduh untuk proses tanda tangan.
-3. **Closed**: status akhir setelah bukti tanda tangan diunggah. Arsip dinyatakan selesai.
+3. **Selesai**: status akhir setelah bukti tanda tangan diunggah. Arsip dinyatakan selesai.
 4. **Batal**: dokumen dibatalkan dengan alasan wajib. Nomor tetap tercatat dan tidak dapat digunakan kembali.
 5. **Revisi**: untuk status **Terbit**, nomor tetap sama dan nomor revisi bertambah (`Rev. 1, 2, ...`).
-6. **Buka Kembali**: untuk status **Closed**, dokumen dikembalikan ke alur revisi dengan alasan wajib.
+6. **Buka Kembali**: untuk status **Selesai**, dokumen dikembalikan ke alur revisi dengan alasan wajib.
 
 ---
 
