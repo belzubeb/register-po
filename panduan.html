@@ -1,67 +1,59 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-    <meta charset="UTF-8">
-    <title>Panduan Penggunaan Aplikasi Register Proposal & PO (Per User)</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Panduan Pengguna - Register PO</title>
     <style>
-        body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; margin: 40px; }
-        h1 { color: #1a5276; border-bottom: 2px solid #1a5276; padding-bottom: 10px; }
-        h2 { color: #2980b9; margin-top: 25px; }
-        h3 { color: #16a085; }
-        ul, ol { margin-left: 20px; }
-        .box { background: #f4f6f7; border-left: 4px solid #2980b9; padding: 12px; margin: 15px 0; }
-        table { border-collapse: collapse; width: 100%; margin-top: 10px; }
-        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
-        th { background-color: #f2f2f2; }
+        body { font-family: system-ui, -apple-system, sans-serif; line-height: 1.6; color: #333; max-width: 800px; margin: 2rem auto; padding: 0 1rem; }
+        h1, h2, h3 { color: #1F3864; }
+        code { background: #f4f4f4; padding: .2rem .4rem; border-radius: 4px; font-family: monospace; }
+        .card { border: 1px solid #ddd; border-radius: 8px; padding: 1.5rem; margin: 1.5rem 0; background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .badge { display: inline-block; padding: .25rem .5rem; border-radius: 4px; font-size: .875rem; font-weight: bold; background: #eee; }
+        .badge-draft { background: #6c757d; color: #fff; }
+        .badge-terbit { background: #007bff; color: #fff; }
+        .badge-closed { background: #28a745; color: #fff; }
+        .badge-batal { background: #dc3545; color: #fff; }
     </style>
 </head>
 <body>
-    <h1>PANDUAN PENGGUNAAN APLIKASI REGISTER PROPOSAL & PO</h1>
-    <p><em>Panduan Berdasarkan Hak Akses (Role) Pengguna — PHP Native (XAMPP PHP 7.4)</em></p>
+    <h1>Panduan Pengguna</h1>
+    <p>Sistem Pengajuan dan Arsip Dokumen PT WOOIN.</p>
 
-    <h2>1. Pendahuluan</h2>
-    <p>Aplikasi <strong>Register Proposal & PO</strong> membagi hak akses pengguna (role) untuk memastikan keamanan data dan kejelasan tanggung jawab operasional.</p>
-
-    <h2>2. Hak Akses & Fitur Per User</h2>
-    
-    <h3>A. Administrator (Admin)</h3>
-    <ul>
-        <li><strong>Manajemen User:</strong> Menambah, mengubah, atau menghapus akun dan hak akses pegawai.</li>
-        <li><strong>Full CRUD:</strong> Mengelola (tambah, edit, hapus) seluruh data proposal dan PO dari semua divisi.</li>
-        <li><strong>Laporan & Rekap:</strong> Mengakses laporan rekapitulasi keseluruhan dan ekspor dokumen.</li>
-    </ul>
-
-    <h3>B. Staff / User Biasa</h3>
-    <ul>
-        <li><strong>Input Dokumen:</strong> Membuat entri proposal atau PO baru.</li>
-        <li><strong>Kelola Data Mandiri:</strong> Mengubah data proposal/PO milik sendiri yang belum dikunci.</li>
-        <li><strong>Cetak PDF:</strong> Mencetak dokumen resmi proposal atau PO ke format PDF.</li>
-    </ul>
-
-    <h2>3. Alur Penggunaan (Workflow)</h2>
-    <div class="box">
-        <ol>
-            <li><strong>Login:</strong> Akses <code>http://localhost/register-po</code>, masukkan kredensial akun.</li>
-            <li><strong>Input:</strong> Masuk ke menu Proposal/PO -> Klik <strong>Tambah</strong> -> Isi form -> <strong>Simpan</strong>.</li>
-            <li><strong>Cetak:</strong> Klik tombol <strong>PDF</strong> pada data yang ingin dicetak.</li>
-            <li><strong>Validasi (Admin):</strong> Admin memeriksa, menyetujui, atau merevisi data yang masuk.</li>
-        </ol>
+    <div class="card">
+        <h2>Alur Dokumen</h2>
+        <p>
+            <span class="badge badge-draft">Draft</span> &rarr;
+            <span class="badge badge-terbit">Terbit</span> &rarr;
+            <span class="badge badge-closed">Closed</span>
+        </p>
+        <ul>
+            <li><b>Draft</b>: dokumen belum bernomor dan masih dapat diubah.</li>
+            <li><b>Terbit</b>: nomor dibuat secara otomatis; dokumen dicetak dalam bentuk PDF untuk ditandatangani.</li>
+            <li><b>Closed</b>: bukti tanda tangan telah diunggah dan arsip dinyatakan selesai.</li>
+            <li><b>Batal</b>: dokumen dibatalkan dengan alasan; nomor tetap tercatat dan tidak dapat digunakan kembali.</li>
+        </ul>
     </div>
 
-    <h2>4. Informasi Teknis</h2>
-    <table>
-        <tr>
-            <th>Komponen</th>
-            <th>Detail</th>
-        </tr>
-        <tr>
-            <td>Lokasi Folder</td>
-            <td><code>D:\xampp74\htdocs\register-po</code></td>
-        </tr>
-        <tr>
-            <td>Stack</td>
-            <td>PHP 7.4 (XAMPP), MySQL, DomPDF</td>
-        </tr>
-    </table>
+    <div class="card">
+        <h2>Hal yang Dapat Dilakukan</h2>
+        <ul>
+            <li>Membuat PO dan Proposal untuk departemen Anda.</li>
+            <li>Menerbitkan nomor dokumen.</li>
+            <li>Mengunggah hasil pindai bukti tanda tangan (maksimal 10 berkas, masing-masing 10 MB).</li>
+            <li>Menutup dokumen (Closed).</li>
+            <li>Merevisi, membuka kembali, atau membatalkan dokumen dengan menyertakan alasan.</li>
+            <li>Mengganti kata sandi melalui menu <b>Akun saya</b>.</li>
+        </ul>
+    </div>
+
+    <div class="card">
+        <h2>Berkas Bukti Tanda Tangan</h2>
+        <ul>
+            <li>Jenis berkas yang diterima: PDF, PNG, JPG, WEBP, DOCX, XLSX, dan ZIP.</li>
+            <li>Ukuran maksimal 10 MB per berkas dan maksimal 10 berkas per dokumen.</li>
+            <li>Berkas hanya dapat diakses melalui aplikasi setelah masuk dengan akun Anda.</li>
+        </ul>
+    </div>
 </body>
 </html>

@@ -1,6 +1,6 @@
 /* Service worker minimal untuk PWA.
    Hanya menyimpan file statis (CSS, logo, ikon). Halaman aplikasi TIDAK di-cache karena berisi data dan sesi login. */
-var CACHE = 'register-po-v1';
+var CACHE = 'register-po-v3-arsip';
 var STATIC = ['css/app.css', 'img/starion.png', 'img/icon-192.png', 'img/icon-512.png', 'img/favicon.png', 'offline.html'];
 
 self.addEventListener('install', function (e) {
@@ -15,6 +15,9 @@ self.addEventListener('fetch', function (e) {
     var req = e.request;
     if (req.method !== 'GET') { return; }
     var url = new URL(req.url);
+
+    // Jangan cache bukti/lampiran atau endpoint dokumen/data sensitif
+    if (url.search.indexOf('r=documents/bukti') !== -1 || url.search.indexOf('r=documents') !== -1 || url.search.indexOf('r=activity') !== -1 || url.search.indexOf('r=users') !== -1) { return; }
     if (url.origin !== location.origin) { return; }
 
     // Halaman (navigasi): selalu ke jaringan; kalau offline tampilkan halaman offline.

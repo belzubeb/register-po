@@ -1,15 +1,17 @@
 <div class="tw"><table>
-    <thead><tr><th>Nomor</th><th>Jenis</th><th>Subjek / vendor</th><th>Dept</th><th>Status</th></tr></thead>
+    <thead><tr><th>Nomor</th><th>Jenis</th><th>Subjek / vendor</th><th>Dept</th><th>Bukti</th><th>Status</th></tr></thead>
     <tbody>
     <?php foreach ($docs as $d): ?>
+        <?php $n = isset($d['attach_count']) ? (int) $d['attach_count'] : 0; ?>
         <tr>
             <td class="num"><a href="<?= e(url('documents/show', ['id' => $d['id']])) ?>"><?= e(Document::displayNumber($d)) ?></a></td>
             <td><?= e(Document::typeLabel($d)) ?></td>
             <td><?= e($d['vendor'] ?: $d['subject']) ?></td>
             <td><?= e($d['dept_code']) ?><?= $d['rel_code'] ? ' - ' . e($d['rel_code']) : '' ?></td>
+            <td class="num"><?= in_array($d['status'], ['draft', 'batal'], true) ? '&mdash;' : ($n > 0 ? $n . ' berkas' : '<span class="mut">Belum</span>') ?></td>
             <td><span class="t t-<?= e($d['status']) ?>"><?= e(Document::statusLabel($d['status'])) ?></span></td>
         </tr>
     <?php endforeach; ?>
-    <?php if (!$docs): ?><tr><td colspan="5" class="empty"><?= icon('file') ?>Belum ada dokumen di sini.</td></tr><?php endif; ?>
+    <?php if (!$docs): ?><tr><td colspan="6" class="empty"><?= icon('file') ?>Belum ada dokumen di sini.</td></tr><?php endif; ?>
     </tbody>
 </table></div>

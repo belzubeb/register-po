@@ -574,19 +574,17 @@ td a:hover {
   color: var(--neutral)
 }
 
-.t-revision,
-.t-approved_local {
+.t-terbit {
   background: var(--warn-bg);
   color: var(--warn)
 }
 
-.t-approved {
+.t-closed {
   background: var(--ok-bg);
   color: var(--ok)
 }
 
-.t-rejected_local,
-.t-rejected_korea {
+.t-batal {
   background: var(--bad-bg);
   color: var(--bad)
 }
@@ -803,6 +801,16 @@ input:disabled {
 .sub-form textarea {
   margin: .4rem 0 .6rem;
   min-height: 4rem
+}
+
+details.sub-form > summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--ink-2)
+}
+
+details.sub-form > form {
+  margin-top: .6rem
 }
 
 .tl {
@@ -1241,4 +1249,207 @@ body.login {
   .hero p {
     color: #000
   }
+}
+/* Pagination bernomor */
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+  margin: 1rem 0 1.5rem;
+  font-size: .9rem
+}
+
+.card .pager {
+  margin: 0;
+  padding: .85rem 1.25rem;
+  border-top: 1px solid var(--line-2)
+}
+
+.pager a,
+.pager span.on,
+.pager span.off {
+  min-width: 2.1rem;
+  padding: .3rem .65rem;
+  text-align: center;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  background: var(--surface);
+  text-decoration: none
+}
+
+.pager a:hover {
+  background: var(--brand-soft);
+  border-color: var(--brand-2)
+}
+
+.pager span.on {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+  font-weight: 600
+}
+
+.pager span.off {
+  color: var(--ink-3);
+  background: var(--neutral-bg);
+  cursor: default
+}
+
+.pager .gap {
+  color: var(--ink-3)
+}
+
+.pager .info {
+  margin-left: .5rem;
+  color: var(--ink-3);
+  font-size: .8rem
+}
+
+/* Kartu per departemen (Log dan Dokumen untuk Developer) */
+.dgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+  gap: 1.25rem;
+  align-items: stretch
+}
+
+.dgrid .dcard {
+  margin-bottom: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100%
+}
+
+.dcard > .card-b {
+  flex: 1
+}
+
+.dtitle {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  min-width: 0
+}
+
+.dtitle h2 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap
+}
+
+.dcode {
+  flex: none;
+  padding: .2rem .55rem;
+  border-radius: .45rem;
+  background: var(--brand);
+  color: #fff;
+  font-size: .78rem;
+  font-weight: 700;
+  letter-spacing: .03em
+}
+
+.dfoot {
+  margin-top: auto;
+  padding: .8rem 1.25rem;
+  border-top: 1px solid var(--line-2);
+  background: #FAFBFD;
+  border-radius: 0 0 var(--r) var(--r);
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: .5rem
+}
+
+/* Native <dialog> modals */
+dialog.modal {
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 20px 45px rgba(15, 23, 42, .22);
+  width: min(30rem, calc(100vw - 2rem));
+  max-width: 100%;
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  overflow: hidden
+}
+
+dialog.modal.wide {
+  width: min(36rem, calc(100vw - 2rem))
+}
+
+dialog.modal[open] {
+  display: flex;
+  flex-direction: column
+}
+
+dialog:modal {
+  overscroll-behavior: contain
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(15, 23, 42, .48);
+  backdrop-filter: blur(2px)
+}
+
+.modal-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--line-2)
+}
+
+.modal-h h1 {
+  font-size: 1.08rem;
+  line-height: 1.3;
+  margin: 0
+}
+
+.modal-x {
+  flex: none;
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+  border: 1px solid transparent;
+  border-radius: .5rem;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 1.35rem;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer
+}
+
+.modal-x:hover {
+  background: var(--neutral-bg);
+  color: var(--ink)
+}
+
+.modal-b {
+  padding: 1.15rem 1.25rem;
+  overflow-y: auto
+}
+
+.modal-msg {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: .95rem;
+  line-height: 1.55
+}
+
+.modal-f {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: .5rem;
+  padding: .85rem 1.25rem;
+  border-top: 1px solid var(--line-2);
+  background: #FAFBFD
 }

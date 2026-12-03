@@ -1,5 +1,8 @@
+<?php
+$hasFilter = !empty($filters);
+?>
 <div class="page-h">
-    <div><h1>Dokumen</h1><p class="sub">Proposal dan PO yang bisa lu lihat.</p></div>
+    <div><h1>Dokumen</h1><p class="sub"><?= $isDev ? 'Proposal dan PO per departemen.' : 'Proposal dan PO departemen Anda.' ?></p></div>
     <div class="acts">
         <?php if ($canCreate): ?><a class="btn p" href="<?= e(url('documents/create')) ?>"><?= icon('plus') ?> Dokumen baru</a><?php endif; ?>
     </div>
@@ -20,9 +23,32 @@
                 <option value="<?= e($k) ?>"<?= sel(isset($filters['status']) && $filters['status'] === $k) ?>><?= e($label) ?></option>
             <?php endforeach; ?>
         </select>
+        <?php if (!empty($years)): ?>
+            <select name="year" aria-label="Tahun">
+                <option value="">Semua tahun</option>
+                <?php foreach ($years as $y): ?>
+                    <option value="<?= (int) $y['year'] ?>"<?= sel(isset($filters['year']) && (int) $filters['year'] === (int) $y['year']) ?>><?= (int) $y['year'] ?></option>
+                <?php endforeach; ?>
+            </select>
+        <?php endif; ?>
+        <?php if ($isDev): ?>
+            <select name="dept" aria-label="Departemen">
+                <option value="">Semua dept</option>
+                <?php foreach ($departments as $dp): ?>
+                    <option value="<?= (int) $dp['id'] ?>"<?= sel(isset($filters['dept']) && (int) $filters['dept'] === (int) $dp['id']) ?>><?= e($dp['code']) ?></option>
+                <?php endforeach; ?>
+            </select>
+        <?php endif; ?>
+        <select name="bukti" aria-label="Bukti tanda tangan">
+            <option value="">Semua bukti</option>
+            <option value="belum"<?= sel(isset($filters['bukti']) && $filters['bukti'] === 'belum') ?>>Terbit tanpa bukti</option>
+        </select>
         <button class="btn" type="submit">Terapkan</button>
-        <?php if ($filters): ?><a class="btn" href="<?= e(url('documents')) ?>">Reset</a><?php endif; ?>
+        <?php if ($hasFilter): ?><a class="btn" href="<?= e(url('documents')) ?>">Reset</a><?php endif; ?>
     </form>
+<?php if (!$isDev): ?>
     <div class="card-b"><?php partial('documents/_table', ['docs' => $docs]); ?></div>
+<?php endif; ?>
 </section>
+<?php if ($isDev) { partial('documents/_devcards', ['cards' => $cards, 'filters' => $filters]); } ?>
 <?= $pager ?>

@@ -1,0 +1,15 @@
+# Konfigurasi lokal (jangan pernah di-commit)
+app/config.php
+
+# Berkas unggahan bukti tanda tangan (di luar public)
+storage/
+
+# Dependensi & hasil build
+vendor/
+composer.lock
+
+# Sampah OS / editor / log
+.DS_Store
+Thumbs.db
+*.log
+*.tmp

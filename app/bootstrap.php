@@ -27,6 +27,7 @@ require ROOT . '/app/Auth.php';
 require ROOT . '/app/Policy.php';
 require ROOT . '/app/Sanitizer.php';
 require ROOT . '/app/Document.php';
+require ROOT . '/app/Attachment.php';
 require ROOT . '/app/NumberGenerator.php';
 require ROOT . '/app/Workflow.php';
 require ROOT . '/app/controllers.php';

@@ -1,18 +1,36 @@
 <?php
 class Document
 {
+    /**
+     * Status alur "Pengajuan dan Arsip".
+     *
+     * draft  : sedang disusun atau sedang direvisi. Belum bernomor (kecuali
+     *          dokumen yang dibuka kembali lewat revisi: nomor lama dipertahankan).
+     * terbit : nomor sudah terbit, siap dicetak, menunggu bukti tanda tangan.
+     * closed : bukti tanda tangan sudah diunggah, dokumen selesai.
+     * batal  : dibatalkan. Nomor tetap tercatat, tidak dipakai lagi.
+     */
     const STATUSES = [
-        'draft'          => 'Draft',
-        'pending_local'  => 'Menunggu Manager lokal',
-        'rejected_local' => 'Ditolak Lokal',
-        'approved_local' => 'Disetujui Lokal (menunggu Korea)',
-        'rejected_korea' => 'Ditolak Korea',
-        'approved'       => 'Disetujui',
-        'revision'       => 'Revisi',
+        'draft'  => 'Draft',
+        'terbit' => 'Terbit (menunggu bukti)',
+        'closed' => 'Closed',
+        'batal'  => 'Batal',
     ];
-    const DOWNLOADABLE = ['approved_local', 'approved'];
-    const EDITABLE = ['draft', 'revision'];
-    const REVISABLE = ['pending_local', 'approved_local', 'approved', 'rejected_local', 'rejected_korea'];
+
+    /** Boleh diunduh/dicetak. Batal tidak boleh. */
+    const DOWNLOADABLE = ['terbit', 'closed'];
+
+    /** Boleh diedit langsung lewat form. */
+    const EDITABLE = ['draft'];
+
+    /** Boleh dimulai revisi (nomor tetap, revisi naik). */
+    const REVISABLE = ['terbit'];
+
+    /** Boleh dibuka kembali dari status closed. */
+    const REOPENABLE = ['closed'];
+
+    /** Boleh diunggah bukti tanda tangannya. */
+    const ATTACHABLE = ['terbit', 'closed'];
 
     public static function statusLabel($s) { return isset(self::STATUSES[$s]) ? self::STATUSES[$s] : $s; }
     public static function typeLabel($d) { return $d['type'] === 'PO' ? 'PO' : 'Proposal'; }
@@ -26,13 +44,12 @@ class Document
     {
         return DB::one(
             'SELECT d.*, dp.code AS dept_code, dp.name AS dept_name, rp.code AS rel_code, rp.name AS rel_name,
-                    cu.name AS creator_name, lu.name AS local_name, ku.name AS korea_name, rd.number AS ref_number
+                    cu.name AS creator_name, rd.number AS ref_number,
+                    (SELECT COUNT(*) FROM document_attachments a WHERE a.document_id = d.id) AS attach_count
              FROM documents d
              JOIN departments dp ON dp.id = d.department_id
              LEFT JOIN departments rp ON rp.id = d.related_department_id
              LEFT JOIN users cu ON cu.id = d.created_by
-             LEFT JOIN users lu ON lu.id = d.local_by
-             LEFT JOIN users ku ON ku.id = d.korea_by
              LEFT JOIN documents rd ON rd.id = d.ref_document_id
              WHERE d.id = ?',
             [$id]
@@ -42,6 +59,22 @@ class Document
     public static function items($id)
     {
         return DB::all('SELECT * FROM document_items WHERE document_id = ? ORDER BY id', [$id]);
+    }
+
+    public static function attachments($id)
+    {
+        return DB::all(
+            'SELECT a.*, u.name AS user_name FROM document_attachments a
+             LEFT JOIN users u ON u.id = a.uploaded_by
+             WHERE a.document_id = ? ORDER BY a.id',
+            [$id]
+        );
+    }
+
+    public static function attachmentCount($id)
+    {
+        $r = DB::one('SELECT COUNT(*) AS c FROM document_attachments WHERE document_id = ?', [$id]);
+        return (int) $r['c'];
     }
 
     public static function total($items)
@@ -83,7 +116,10 @@ class Document
 
     public static function w5($d) { return $d['w5'] ? (json_decode($d['w5'], true) ?: []) : []; }
 
-    /** Dokumen yang boleh dilihat user: dept sendiri atau dept terkait. Dev melihat semua. */
+    /**
+     * Batas data yang boleh dilihat user.
+     * Dev melihat semua. Admin hanya departemennya sendiri atau departemen terkait.
+     */
     public static function visibleSql($u, $alias = 'd')
     {
         if ($u['role'] === 'dev') { return ['1=1', []]; }
@@ -99,7 +135,8 @@ class Document
     public static function listRows($where, $params, $limit = 50, $offset = 0)
     {
         return DB::all(
-            'SELECT d.*, dp.code AS dept_code, rp.code AS rel_code
+            'SELECT d.*, dp.code AS dept_code, rp.code AS rel_code,
+                    (SELECT COUNT(*) FROM document_attachments a WHERE a.document_id = d.id) AS attach_count
              FROM documents d
              JOIN departments dp ON dp.id = d.department_id
              LEFT JOIN departments rp ON rp.id = d.related_department_id
@@ -115,5 +152,16 @@ class Document
             $out[$r['status']] = (int) $r['c'];
         }
         return $out;
+    }
+
+    /** Jumlah dokumen terbit yang belum ada bukti tanda tangannya. */
+    public static function terbitTanpaBukti($where, $params)
+    {
+        $r = DB::one(
+            'SELECT COUNT(*) AS c FROM documents d WHERE ' . $where . " AND d.status = 'terbit'
+             AND NOT EXISTS (SELECT 1 FROM document_attachments a WHERE a.document_id = d.id)",
+            $params
+        );
+        return (int) $r['c'];
     }
 }

@@ -19,11 +19,11 @@
     <?= csrf_field() ?>
     <img class="login-logo" src="<?= e(asset('img/logo.png')) ?>" alt="Starion PT WOOIN">
     <h1>Register Proposal dan PO</h1>
-    <p class="mut" style="margin:.4rem 0 0">Masuk dengan akun lu.</p>
+    <p class="mut" style="margin:.4rem 0 0">Masuk dengan akun Anda.</p>
     <?php if (!empty($flash['errors'])): ?><div class="flash err" role="alert" style="margin-top:1rem"><?= e($flash['errors'][0]) ?></div><?php endif; ?>
     <div class="field">
-        <label for="email">Email</label>
-        <input id="email" type="email" name="email" value="<?= e(old('email')) ?>" required autofocus autocomplete="username">
+        <label for="email">Username / Email</label>
+        <input id="email" type="text" name="email" value="<?= e(old('email')) ?>" required autofocus autocomplete="username">
     </div>
     <div class="field">
         <label for="password">Password</label>

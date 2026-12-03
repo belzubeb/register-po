@@ -1,8 +1,10 @@
 <?php
-$submitted = !in_array($d['status'], ['draft', 'revision'], true);
-$localState = $d['local_at'] ? 'done' : ($d['status'] === 'rejected_local' ? 'bad' : '');
-$koreaState = $d['korea_result'] === 'approved' ? 'done' : ($d['korea_result'] === 'rejected' ? 'bad' : '');
 $id = (int) $d['id'];
+$hasNumber = !empty($d['number']);
+$attach = count($attachments);
+$isBatal = $d['status'] === 'batal';
+$canDeleteAtt = $can['hapusBukti'] && !($d['status'] === 'closed' && $attach <= 1);
+$accept = '.' . implode(',.', Attachment::allowedExt());
 ?>
 <a class="back" href="<?= e(url('documents')) ?>">&larr; Kembali ke daftar</a>
 
@@ -14,8 +16,8 @@ $id = (int) $d['id'];
     <div class="acts"><span class="t t-<?= e($d['status']) ?>"><?= e(Document::statusLabel($d['status'])) ?></span></div>
 </div>
 
-<?php if ($d['reject_reason'] && in_array($d['status'], ['rejected_local', 'rejected_korea'], true)): ?>
-    <div class="flash err" role="alert"><?= icon('alert') ?><div><b>Alasan penolakan:</b> <?= e($d['reject_reason']) ?></div></div>
+<?php if ($isBatal): ?>
+    <div class="flash err" role="alert"><?= icon('alert') ?><div><b>Dokumen dibatalkan:</b> <?= e($d['cancel_reason'] ?: '-') ?></div></div>
 <?php endif; ?>
 
 <div class="cols wide">
@@ -37,7 +39,8 @@ $id = (int) $d['id'];
                             echo $links ? implode(', ', $links) : 'belum ada';
                         ?></dd></div>
                     <?php endif; ?>
-                    <div><dt>Dibuat oleh</dt><dd><?= e($d['creator_name']) ?></dd></div>
+                    <div><dt>Dibuat oleh</dt><dd><?= e($d['creator_name']) ?> &middot; <?= e(fmt_dt($d['created_at'])) ?></dd></div>
+                    <div><dt>Bukti tanda tangan</dt><dd><?= $attach > 0 ? $attach . ' berkas' : 'belum ada' ?></dd></div>
                 </dl>
             </div>
         </section>
@@ -86,6 +89,64 @@ $id = (int) $d['id'];
             </section>
         <?php endif; ?>
 
+        <section class="card">
+            <div class="card-h"><h2>Bukti tanda tangan</h2><span class="mut small"><?= $attach ?> berkas</span></div>
+            <div class="card-b">
+                <?php if ($can['upload']): ?>
+                    <form method="POST" action="<?= e(url('documents/bukti/upload')) ?>" enctype="multipart/form-data" class="stack" style="margin-bottom:1.25rem"
+                          data-confirm-title="Unggah bukti tanda tangan?"
+                          data-confirm-message="Pastikan berkas bukti tanda tangan yang dipilih sudah sesuai."
+                          data-confirm-ok="Ya, unggah"
+                          data-confirm-tone="primary">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="id" value="<?= $id ?>">
+                        <div>
+                            <label for="bukti">Unggah bukti tanda tangan</label>
+                            <input id="bukti" type="file" name="bukti[]" accept="<?= e($accept) ?>" multiple required>
+                            <div class="hint">
+                                Boleh lebih dari satu berkas. Maksimal <?= e(Attachment::human(Attachment::maxBytes())) ?> per berkas
+                                dan <?= (int) Attachment::maxCount() ?> berkas per dokumen.
+                                Jenis: <?= e(strtoupper(implode(', ', Attachment::allowedExt()))) ?>.
+                            </div>
+                        </div>
+                        <div><button type="submit" class="btn p"><?= icon('plus') ?> Unggah bukti</button></div>
+                    </form>
+                <?php endif; ?>
+
+                <?php if ($attachments): ?>
+                    <div class="tw"><table>
+                        <thead><tr><th>Berkas</th><th class="r">Ukuran</th><th>Diunggah</th><th>Aksi</th></tr></thead>
+                        <tbody>
+                        <?php foreach ($attachments as $a): ?>
+                            <tr>
+                                <td><?= e($a['original_name']) ?></td>
+                                <td class="r num"><?= e(Attachment::human($a['size'])) ?></td>
+                                <td><?= e($a['user_name'] ?: '-') ?><div class="mut small"><?= e(fmt_dt($a['uploaded_at'])) ?></div></td>
+                                <td>
+                                    <?php if ($can['view']): ?>
+                                        <a class="small" href="<?= e(url('documents/bukti/download', ['id' => $a['id']])) ?>">Unduh</a>
+                                    <?php endif; ?>
+                                    <?php if ($canDeleteAtt): ?>
+                                        <form method="POST" action="<?= e(url('documents/bukti/delete')) ?>" style="display:inline"
+                                              data-confirm-title="Hapus bukti tanda tangan?"
+                                              data-confirm-message="Berkas bukti yang dihapus tidak dapat dikembalikan."
+                                              data-confirm-ok="Ya, hapus"
+                                              data-confirm-tone="danger">
+                                            <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $a['id'] ?>">
+                                            <button type="submit" class="btn sm d" style="margin-left:.4rem">Hapus</button>
+                                        </form>
+                                    <?php endif; ?>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table></div>
+                <?php else: ?>
+                    <p class="mut small" style="margin:0">Belum ada bukti tanda tangan yang diunggah.</p>
+                <?php endif; ?>
+            </div>
+        </section>
+
         <?php if ($revisions): ?>
             <section class="card flush">
                 <div class="card-h"><h2>Riwayat revisi</h2></div>
@@ -101,23 +162,19 @@ $id = (int) $d['id'];
 
     <aside>
         <section class="card">
-            <div class="card-h"><h2>Persetujuan</h2></div>
+            <div class="card-h"><h2>Alur dokumen</h2></div>
             <div class="card-b">
                 <ol class="steps">
-                    <li class="<?= $submitted ? 'done' : '' ?>"><span class="dot">1</span><div><b>Diajukan</b><div class="mut small"><?= $submitted ? 'Rev. ' . (int) $d['revision'] : 'Belum diajukan' ?></div></div></li>
-                    <li class="<?= $localState ?>"><span class="dot">2</span><div><b>Manager lokal</b>
-                        <div class="mut small"><?php
-                            if ($d['local_at']) { echo e(($d['local_name'] ?: '') . ', ' . fmt_date($d['local_at'])); }
-                            elseif ($d['status'] === 'rejected_local') { echo 'Ditolak'; }
-                            elseif ($d['status'] === 'pending_local') { echo 'Menunggu'; }
-                            else { echo '-'; }
-                        ?></div></div></li>
-                    <li class="<?= $koreaState ?>"><span class="dot">3</span><div><b>Korea (dicatat admin)</b>
-                        <div class="mut small"><?php
-                            if ($d['korea_result']) { echo e(($d['korea_result'] === 'approved' ? 'Disetujui' : 'Ditolak') . ', ' . fmt_date($d['korea_at']) . ' oleh ' . ($d['korea_name'] ?: '-')); }
-                            elseif ($d['status'] === 'approved_local') { echo 'Menunggu hasil Korea'; }
-                            else { echo '-'; }
-                        ?></div></div></li>
+                    <li class="done"><span class="dot">1</span><div><b>Dibuat</b><div class="mut small"><?= e(fmt_dt($d['created_at'])) ?> &middot; <?= e($d['creator_name']) ?></div></div></li>
+                    <li class="<?= $hasNumber ? 'done' : '' ?>"><span class="dot">2</span><div><b>Terbit</b>
+                        <div class="mut small"><?= $hasNumber ? e($d['number']) . ' (Rev. ' . (int) $d['revision'] . ')' : 'Belum bernomor' ?></div></div></li>
+                    <li class="<?= $attach > 0 ? 'done' : '' ?>"><span class="dot">3</span><div><b>Bukti tanda tangan</b>
+                        <div class="mut small"><?= $attach > 0 ? $attach . ' berkas diunggah' : 'Belum ada bukti' ?></div></div></li>
+                    <li class="<?= $d['status'] === 'closed' ? 'done' : '' ?>"><span class="dot">4</span><div><b>Closed</b>
+                        <div class="mut small"><?= $d['status'] === 'closed' ? 'Arsip lengkap' : 'Belum ditutup' ?></div></div></li>
+                    <?php if ($isBatal): ?>
+                        <li class="bad"><span class="dot">&times;</span><div><b>Dibatalkan</b><div class="mut small"><?= e($d['cancel_reason'] ?: '-') ?></div></div></li>
+                    <?php endif; ?>
                 </ol>
             </div>
         </section>
@@ -127,58 +184,137 @@ $id = (int) $d['id'];
             <div class="card-b stack">
                 <?php if ($can['download']): ?>
                     <a class="btn p block" href="<?= e(url('documents/download', ['id' => $id])) ?>"><?= icon('down') ?> Download PDF</a>
-                <?php else: ?>
-                    <p class="mut small" style="margin:0">PDF aktif setelah disetujui Manager lokal.</p>
+                <?php elseif ($isBatal): ?>
+                    <p class="mut small" style="margin:0">Dokumen dibatalkan. PDF tidak dapat diunduh.</p>
+                <?php elseif ($d['status'] === 'draft'): ?>
+                    <p class="mut small" style="margin:0">PDF aktif setelah dokumen diterbitkan.</p>
+                <?php endif; ?>
+
+                <?php if ($can['terbitkan']): ?>
+                    <form method="POST" action="<?= e(url('documents/terbitkan')) ?>"
+                          data-confirm-title="Terbitkan dokumen?"
+                          data-confirm-message="Nomor dokumen akan dibuat otomatis dan dokumen tidak dapat dihapus setelah terbit."
+                          data-confirm-ok="Ya, terbitkan"
+                          data-confirm-tone="primary">
+                        <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>">
+                        <button type="submit" class="btn p block"><?= icon('check') ?> Terbitkan</button>
+                    </form>
                 <?php endif; ?>
 
                 <?php if ($can['update']): ?>
-                    <form method="POST" action="<?= e(url('documents/submit')) ?>"><?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>"><button class="btn p block"><?= $d['status'] === 'revision' ? 'Ajukan ulang' : 'Ajukan' ?></button></form>
                     <a class="btn block" href="<?= e(url('documents/edit', ['id' => $id])) ?>"><?= icon('edit') ?> Ubah</a>
                 <?php endif; ?>
 
-                <?php if ($can['approve']): ?>
-                    <form method="POST" action="<?= e(url('documents/approve')) ?>"><?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>"><button class="btn p block"><?= icon('check') ?> Setuju (Manager lokal)</button></form>
+                <?php if ($can['tutup']): ?>
+                    <form method="POST" action="<?= e(url('documents/tutup')) ?>"
+                          data-confirm-title="Tutup dokumen?"
+                          data-confirm-message="Pastikan seluruh bukti tanda tangan sudah lengkap. Status dokumen akan menjadi Closed."
+                          data-confirm-ok="Ya, tutup dokumen"
+                          data-confirm-tone="primary">
+                        <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>">
+                        <button type="submit" class="btn p block"><?= icon('check') ?> Tutup dokumen</button>
+                    </form>
+                <?php endif; ?>
+
+                <?php if ($can['revisi']): ?>
+                    <button type="button" class="btn block" command="show-modal" commandfor="modal-revise"><?= icon('edit') ?> Mulai revisi</button>
+                <?php endif; ?>
+
+                <?php if ($can['reopen']): ?>
+                    <button type="button" class="btn block" command="show-modal" commandfor="modal-reopen"><?= icon('edit') ?> Buka kembali</button>
+                <?php endif; ?>
+
+                <?php if ($can['batalkan']): ?>
+                    <button type="button" class="btn d block" command="show-modal" commandfor="modal-cancel"><?= icon('alert') ?> Batalkan dokumen</button>
                 <?php endif; ?>
 
                 <?php if ($can['delete']): ?>
-                    <form method="POST" action="<?= e(url('documents/delete')) ?>" onsubmit="return confirm('Hapus draft ini?')"><?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>"><button class="btn d block">Hapus draft</button></form>
-                <?php endif; ?>
-
-                <?php if ($can['approve']): ?>
-                    <form method="POST" action="<?= e(url('documents/reject')) ?>" class="sub-form">
+                    <form method="POST" action="<?= e(url('documents/delete')) ?>"
+                          data-confirm-title="Hapus draft dokumen?"
+                          data-confirm-message="Draft yang dihapus beserta isinya tidak dapat dikembalikan."
+                          data-confirm-ok="Ya, hapus draft"
+                          data-confirm-tone="danger">
                         <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>">
-                        <label for="rj">Tolak (alasan wajib)</label>
-                        <textarea id="rj" name="reason" required></textarea>
-                        <button class="btn d block">Tolak dokumen</button>
-                    </form>
-                <?php endif; ?>
-
-                <?php if ($can['korea']): ?>
-                    <form method="POST" action="<?= e(url('documents/korea')) ?>" class="sub-form">
-                        <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>">
-                        <label>Catat hasil approval Korea</label>
-                        <label class="chk"><input type="radio" name="result" value="approved" required> Disetujui</label>
-                        <label class="chk"><input type="radio" name="result" value="rejected"> Ditolak (alasan wajib)</label>
-                        <textarea name="note" placeholder="Catatan atau alasan" aria-label="Catatan"></textarea>
-                        <button class="btn p block">Simpan hasil Korea</button>
-                    </form>
-                <?php endif; ?>
-
-                <?php if ($can['revise']): ?>
-                    <form method="POST" action="<?= e(url('documents/revise')) ?>" class="sub-form">
-                        <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>">
-                        <label for="rv">Mulai revisi</label>
-                        <div class="hint" style="margin:-.2rem 0 .3rem">Nomor tetap, revisi naik, approval diulang.</div>
-                        <textarea id="rv" name="reason" placeholder="Alasan revisi (wajib)" required></textarea>
-                        <button class="btn block">Mulai revisi</button>
+                        <button type="submit" class="btn d block">Hapus draft</button>
                     </form>
                 <?php endif; ?>
             </div>
         </section>
 
+        <?php if (!empty($showLog)): ?>
         <section class="card">
-            <div class="card-h"><h2>Aktivitas</h2></div>
+            <div class="card-h"><h2>Log aktivitas</h2></div>
             <div class="card-b"><?php partial('_timeline', ['logs' => $logs]); ?></div>
         </section>
+        <?php endif; ?>
     </aside>
 </div>
+
+<?php if ($can['revisi']): ?>
+<dialog id="modal-revise" class="modal" aria-labelledby="modal-revise-title" closedby="any">
+    <div class="modal-h">
+        <h1 id="modal-revise-title">Mulai revisi dokumen</h1>
+        <button type="button" class="modal-x" command="close" commandfor="modal-revise" aria-label="Tutup">&times;</button>
+    </div>
+    <form method="POST" action="<?= e(url('documents/revise')) ?>">
+        <div class="modal-b stack">
+            <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>">
+            <p class="hint" style="margin:0">Nomor tetap, revisi naik satu. Isi sebelumnya disimpan.</p>
+            <div>
+                <label for="rv">Alasan revisi (wajib)</label>
+                <textarea id="rv" name="reason" required autofocus></textarea>
+            </div>
+        </div>
+        <div class="modal-f">
+            <button type="button" class="btn" command="close" commandfor="modal-revise">Batal</button>
+            <button type="submit" class="btn p">Mulai revisi</button>
+        </div>
+    </form>
+</dialog>
+<?php endif; ?>
+
+<?php if ($can['reopen']): ?>
+<dialog id="modal-reopen" class="modal" aria-labelledby="modal-reopen-title" closedby="any">
+    <div class="modal-h">
+        <h1 id="modal-reopen-title">Buka kembali dokumen</h1>
+        <button type="button" class="modal-x" command="close" commandfor="modal-reopen" aria-label="Tutup">&times;</button>
+    </div>
+    <form method="POST" action="<?= e(url('documents/bukakembali')) ?>">
+        <div class="modal-b stack">
+            <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>">
+            <p class="hint" style="margin:0">Dokumen kembali ke draft. Revisi naik satu, bukti lama tetap tersimpan.</p>
+            <div>
+                <label for="bk">Alasan dibuka kembali (wajib)</label>
+                <textarea id="bk" name="reason" required autofocus></textarea>
+            </div>
+        </div>
+        <div class="modal-f">
+            <button type="button" class="btn" command="close" commandfor="modal-reopen">Batal</button>
+            <button type="submit" class="btn p">Buka kembali</button>
+        </div>
+    </form>
+</dialog>
+<?php endif; ?>
+
+<?php if ($can['batalkan']): ?>
+<dialog id="modal-cancel" class="modal" aria-labelledby="modal-cancel-title" closedby="any">
+    <div class="modal-h">
+        <h1 id="modal-cancel-title">Batalkan dokumen</h1>
+        <button type="button" class="modal-x" command="close" commandfor="modal-cancel" aria-label="Tutup">&times;</button>
+    </div>
+    <form method="POST" action="<?= e(url('documents/batalkan')) ?>">
+        <div class="modal-b stack">
+            <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>">
+            <p class="hint" style="margin:0">Nomor tetap tercatat dan tidak dipakai lagi. PDF tidak bisa diunduh.</p>
+            <div>
+                <label for="bt">Alasan pembatalan (wajib)</label>
+                <textarea id="bt" name="reason" required></textarea>
+            </div>
+        </div>
+        <div class="modal-f">
+            <button type="button" class="btn" command="close" commandfor="modal-cancel" autofocus>Tutup</button>
+            <button type="submit" class="btn d">Batalkan dokumen</button>
+        </div>
+    </form>
+</dialog>
+<?php endif; ?>

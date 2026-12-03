@@ -42,7 +42,7 @@ class Auth
 
     public static function roleLabel($u)
     {
-        $m = ['admin' => 'Admin dept', 'manager' => 'Manager lokal', 'dev' => 'Developer'];
+        $m = ['admin' => 'Admin dept', 'dev' => 'Developer (pantau)'];
         return isset($m[$u['role']]) ? $m[$u['role']] : $u['role'];
     }
 }

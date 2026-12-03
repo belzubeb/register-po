@@ -1,5 +1,14 @@
--- Jalankan di phpMyAdmin (tab SQL) pada database register_po yang masih kosong.
--- Mesin InnoDB wajib supaya penguncian nomor urut bekerja.
+-- ============================================================================
+-- Register Pengajuan dan Arsip - Skema instalasi baru (v3)
+-- Jalankan di phpMyAdmin (tab SQL) pada database KOSONG, mis. `register_po`.
+-- Sesudah file ini, jalankan `database/seed.sql`.
+--
+-- Mesin InnoDB wajib: penguncian nomor urut memakai transaksi + FOR UPDATE.
+--
+-- Catatan kolom lama: local_by, local_at, korea_* dan reject_reason adalah
+-- peninggalan alur persetujuan v1/v2. Sengaja TIDAK dihapus supaya data lama
+-- tetap utuh. Kode baru tidak memakainya lagi (DEPRECATED).
+-- ============================================================================
 SET NAMES utf8mb4;
 
 CREATE TABLE departments (
@@ -13,8 +22,8 @@ CREATE TABLE users (
   name VARCHAR(100) NOT NULL,
   email VARCHAR(190) NOT NULL UNIQUE,
   password VARCHAR(255) NOT NULL,
-  role VARCHAR(20) NOT NULL DEFAULT 'admin',      -- admin | manager | dev
-  department_id INT UNSIGNED NULL,
+  role VARCHAR(20) NOT NULL DEFAULT 'admin',      -- admin | dev
+  department_id INT UNSIGNED NULL,                -- dev boleh NULL
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_users_dept FOREIGN KEY (department_id) REFERENCES departments(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -28,14 +37,19 @@ CREATE TABLE documents (
   year SMALLINT UNSIGNED NULL,
   number VARCHAR(40) NULL,
   revision INT UNSIGNED NOT NULL DEFAULT 0,
-  status VARCHAR(20) NOT NULL DEFAULT 'draft',
+  status VARCHAR(20) NOT NULL DEFAULT 'draft',     -- draft | terbit | closed | batal
   priority VARCHAR(10) NOT NULL DEFAULT 'sedang',
   subject VARCHAR(255) NULL,
   vendor VARCHAR(255) NULL,
+  vendor_address TEXT NULL,
   pay_type VARCHAR(10) NULL,
+  discount DECIMAL(15,2) NOT NULL DEFAULT 0,
   ref_document_id INT UNSIGNED NULL,
   w5 LONGTEXT NULL,
+  body LONGTEXT NULL,                              -- isi proposal dari editor WYSIWYG
+  cancel_reason TEXT NULL,                         -- alasan pembatalan (status batal)
   created_by INT UNSIGNED NOT NULL,
+  -- DEPRECATED (alur approval v1/v2, jangan dipakai kode baru):
   local_by INT UNSIGNED NULL,
   local_at DATETIME NULL,
   korea_result VARCHAR(10) NULL,
@@ -47,6 +61,7 @@ CREATE TABLE documents (
   updated_at DATETIME NOT NULL,
   UNIQUE KEY uq_number (type, department_id, year, seq),
   KEY idx_dept_status (department_id, status),
+  KEY idx_status (status),
   CONSTRAINT fk_doc_dept FOREIGN KEY (department_id) REFERENCES departments(id),
   CONSTRAINT fk_doc_rel FOREIGN KEY (related_department_id) REFERENCES departments(id) ON DELETE SET NULL,
   CONSTRAINT fk_doc_ref FOREIGN KEY (ref_document_id) REFERENCES documents(id) ON DELETE SET NULL,
@@ -72,6 +87,24 @@ CREATE TABLE document_revisions (
   created_by INT UNSIGNED NOT NULL,
   created_at DATETIME NOT NULL,
   CONSTRAINT fk_rev_doc FOREIGN KEY (document_id) REFERENCES documents(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Bukti tanda tangan (lampiran). Berkas fisik disimpan di storage/attachments/,
+-- nama di disk acak; tidak pernah bisa diakses langsung lewat URL.
+CREATE TABLE document_attachments (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  document_id INT UNSIGNED NOT NULL,
+  original_name VARCHAR(255) NOT NULL,
+  stored_name VARCHAR(120) NOT NULL,
+  mime VARCHAR(120) NOT NULL,
+  size BIGINT UNSIGNED NOT NULL,
+  sha256 CHAR(64) NOT NULL,
+  uploaded_by INT UNSIGNED NULL,
+  uploaded_at DATETIME NOT NULL,
+  UNIQUE KEY uq_att_stored (stored_name),
+  KEY idx_att_doc (document_id),
+  CONSTRAINT fk_att_doc FOREIGN KEY (document_id) REFERENCES documents(id) ON DELETE CASCADE,
+  CONSTRAINT fk_att_user FOREIGN KEY (uploaded_by) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE activity_logs (

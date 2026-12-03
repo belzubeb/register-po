@@ -1,58 +1,91 @@
-# Register Proposal dan PO - PHP murni
+# Register Proposal dan PO — v3 Pengajuan & Arsip
 
-PHP murni (tanpa framework), jalan di **PHP 7.4 sampai 8.x**, MySQL atau MariaDB. Kode ini belum pernah dijalankan oleh pembuatnya, jadi uji di lingkungan uji dulu.
+Sistem register dan pengajuan dokumen **Purchase Order (PO)** dan **Proposal (PRP)** berbasis PHP murni untuk PT WOOIN.
 
-## Pasang di XAMPP
+## ⚠️ Peringatan Penting Sebelum Migrasi
 
-1. Salin folder `register-po-php` ke `C:\xampp\htdocs\register-po`.
-2. Buka phpMyAdmin, buat database kosong `register_po` (collation utf8mb4_unicode_ci).
-3. Di tab SQL database itu, jalankan isi `database/schema.sql`, lalu `database/seed.sql`.
-4. Salin `app/config.sample.php` menjadi `app/config.php`, lalu isi user dan password database. Port MySQL XAMPP biasanya 3306.
-5. (Untuk PDF sungguhan) di folder proyek jalankan `composer install`. Kalau Composer tidak ada, aplikasi tetap jalan; tombol Download akan membuka halaman siap cetak (pilih "Simpan sebagai PDF").
-6. Buka http://localhost/register-po/public/ lalu masuk. Akun contoh (password: `password`):
-   - dev@example.test (Developer)
-   - admin.hru@example.test (Admin HRU)
-   - manager.hru@example.test (Manager lokal HRU)
-   GANTI password lewat menu Pengguna atau hapus akun contoh sebelum dipakai sungguhan.
+> **SELALU CADANGKAN (BACKUP) DATABASE SEBELUM MENJALANKAN SCRIPT MIGRASI.**
+> Jangan pernah menjalankan migrasi langsung di database produksi tanpa backup teruji.
 
-Idealnya arahkan Apache ke folder `public` saja. Kalau tidak bisa, folder `app`, `views`, dan `database` sudah dilindungi file `.htaccess` (butuh `AllowOverride All` di Apache).
+---
 
-## Keamanan yang sudah ada
-Query pakai prepared statement, password di-hash (bcrypt), token CSRF di semua form POST, output di-escape, session ID diganti saat login, cookie session HttpOnly, semua izin dicek di server (bukan cuma tombol disembunyikan).
+## 🚀 Panduan Instalasi Baru
 
-## Yang belum ada
-Pembatasan percobaan login, reset password, impor PO lama, notifikasi, tes otomatis. Untuk dipakai sungguhan: pakai HTTPS, set `debug` ke false di config, dan backup database berkala.
+1. Buat database baru di MySQL/MariaDB, misalnya `register_po` dengan *collation* `utf8mb4_unicode_ci`.
+2. Impor skema awal:
+   ```bash
+   mysql -u root -p register_po < database/schema.sql
+   ```
+3. Impor data awal (1 Developer + 16 Admin 8 Departemen):
+   ```bash
+   mysql -u root -p register_po < database/seed.sql
+   ```
+4. Salin `app/config.sample.php` menjadi `app/config.php` lalu sesuaikan kredensial database.
+5. Pastikan folder `storage/attachments/` tersedia dan dapat ditulis oleh web server (`chmod 775` atau `777`).
 
-## Melanjutkan nomor dari data lama
-Jalankan di phpMyAdmin (ganti angka):
-    INSERT INTO number_counters (department_id, type, year, last_seq)
-    VALUES ((SELECT id FROM departments WHERE code='HRU'), 'PO', 2026, 37)
-    ON DUPLICATE KEY UPDATE last_seq = 37;
-Nomor berikutnya jadi 038.
+---
 
-## Alur
-Draft -> Ajukan (nomor terbit) -> Menunggu Manager lokal -> Setuju (PDF bisa diunduh) -> Admin catat hasil Korea -> Disetujui.
-Ditolak atau minta revisi -> Revisi (Rev. +1) -> ajukan ulang. Nomor tetap, approval diulang, PDF mati lagi sampai disetujui ulang.
+## 🔄 Panduan Migrasi dari Versi Lama (v1/v2 ke v3)
 
-## Pembaruan v2 (PWA, kop surat, WYSIWYG, alamat vendor)
+1. **Buat backup database lama terlebih dahulu.**
+2. Jalankan script migrasi v3 yang bersifat idempoten:
+   ```bash
+   mysql -u root -p register_po < database/migration_v3_arsip.sql
+   ```
+3. Migrasi ini akan:
+   - Menyelaraskan status lama (`approved` → `closed`, `revision/pending/rejected` → `terbit`).
+   - Mengonversi akun `manager` lama menjadi `admin` departemen.
+   - Menambahkan tabel `document_revisions`, `document_attachments`, dan `activity_logs`.
+   - Mengamankan struktur database tanpa menghapus data lama.
 
-**Wajib dijalankan sekali** di phpMyAdmin pada database yang sudah ada: isi `database/migration_v2.sql`
-(menambah kolom `vendor_address` dan `body`). Instalasi baru cukup `schema.sql` karena sudah memuatnya.
+---
 
-1. **PWA**: `public/manifest.webmanifest`, `public/sw.js`, `public/offline.html`. Ikon dari `public/img/starion.png`
-   (turunannya: `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`). Kalau mau ganti logo,
-   timpa `starion.png` lalu buat ulang ukuran ikon di atas. Install ke layar utama hanya muncul lewat **HTTPS** (atau `localhost`).
-   Service worker hanya menyimpan file statis; halaman dan data tidak di-cache.
-2. **PDF PO dan Proposal**: pakai kop surat `public/img/kop.png` (diambil dari `Kop_Surat_Wooin.docx`), selalu A4 potrait.
-   Dengan Dompdf, kop muncul di setiap halaman. Dengan cadangan cetak browser, kop hanya di halaman pertama.
-3. **Proposal**: bagian barang sekarang editor WYSIWYG (TinyMCE lokal di `public/vendor/tinymce`, tanpa internet).
-   Bisa teks, tabel, daftar, dan gambar (tempel, seret, atau tombol gambar). Gambar besar otomatis dikecilkan.
-   HTML dibersihkan di server (`app/Sanitizer.php`). Proposal lama tetap tampil dari tabel barang lamanya dan
-   otomatis diisikan ke editor saat diubah.
-4. **Tanda tangan**: semua kolom nama dikosongkan, tulisan "Disetujui digital" dihapus.
-5. **Alamat vendor**: kolom baru di form PO, tampil di bawah nama vendor pada PO dan halaman detail.
+## ⚙️ Konfigurasi PHP & Server (`php.ini`)
 
-Pengaturan server kalau proposal memuat banyak gambar:
-- `php.ini`: `post_max_size` dan `upload_max_filesize` naikkan ke 32M.
-- `my.ini` MariaDB (XAMPP): `max_allowed_packet=64M`, lalu restart MySQL. Bawaan XAMPP kecil dan bisa menolak simpan.
-- Batas isi proposal di aplikasi: 8 MB.
+Pastikan direktif `php.ini` dikonfigurasi sesuai kebutuhan pengunggahan bukti tanda tangan:
+
+```ini
+upload_max_filesize = 10M
+post_max_size = 12M
+file_uploads = On
+max_file_uploads = 10
+```
+
+- **Maksimal ukuran berkas**: 10 MB per file.
+- **Maksimal jumlah berkas**: 10 berkas per dokumen.
+- **Jenis berkas yang diizinkan**: PDF, PNG, JPG, JPEG, WEBP, DOC, DOCX, XLS, XLSX, ZIP.
+
+---
+
+## 📄 Generator PDF & Printer Fallback
+
+- **Dengan Composer**: Jika paket `dompdf/dompdf` terpasang via `composer install`, penekanan tombol *Download PDF* akan langsung mengunduh berkas `.pdf`.
+- **Tanpa Composer (Fallback Cetak Browser)**: Jika Dompdf tidak terpasang (misalnya akibat pembatasan keamanan paket Composer), aplikasi secara otomatis membuka halaman khusus cetak A4 portrait. Gunakan fitur *Print* / *Save as PDF* browser.
+
+---
+
+## 👥 Akun Bawaan (Seed)
+
+Password bawaan seluruh akun seed: **`ganti-ini-2026`**
+
+### 1. Developer (Global Read-Only & Manajemen Akun)
+- Email: `dev@example.test`
+- Akses: Semua dokumen, cetak/unduh PDF, log aktivitas, buat/ubah/reset akun. Tidak bisa buat/ubah dokumen.
+
+### 2. Admin Departemen (16 Akun, 8 Departemen x 2)
+- HRU: `admin1.hru@example.test`, `admin2.hru@example.test`
+- AKT: `admin1.akt@example.test`, `admin2.akt@example.test`
+- MAT: `admin1.mat@example.test`, `admin2.mat@example.test`
+- EXIM: `admin1.exim@example.test`, `admin2.exim@example.test`
+- SLS: `admin1.sls@example.test`, `admin2.sls@example.test`
+- STP: `admin1.stp@example.test`, `admin2.stp@example.test`
+- QA: `admin1.qa@example.test`, `admin2.qa@example.test`
+- RND: `admin1.rnd@example.test`, `admin2.rnd@example.test`
+
+---
+
+## 📁 Struktur Keamanan Lampiran
+
+Berkas bukti tanda tangan disimpan di `storage/attachments/` di luar direktori `public/`.
+Akses langsung ke direktori tersebut ditolak oleh `.htaccess` (`Require all denied`).
+Unduhan wajib melalui *controller* aplikasi yang memverifikasi sesi login dan hak akses dokumen.

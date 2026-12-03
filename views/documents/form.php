@@ -20,11 +20,15 @@ $backUrl = $d ? url('documents/show', ['id' => $d['id']]) : url('documents');
 <div class="page-h">
     <div>
         <h1><?= $d ? 'Ubah ' . e(Document::displayNumber($d)) : 'Dokumen baru' ?></h1>
-        <p class="sub">Nomor terbit saat dokumen diajukan, bukan saat draft.</p>
+        <p class="sub">Nomor terbit saat dokumen diterbitkan, bukan saat draft.</p>
     </div>
 </div>
 
-<form method="POST" action="<?= e($action) ?>">
+<form method="POST" action="<?= e($action) ?>"
+      data-confirm-title="<?= $d ? 'Simpan perubahan dokumen?' : 'Buat draft dokumen?' ?>"
+      data-confirm-message="<?= $d ? 'Perubahan pada dokumen akan disimpan.' : 'Dokumen baru akan dibuat sebagai draft. Nomor akan dibuat setelah diterbitkan.' ?>"
+      data-confirm-ok="<?= $d ? 'Ya, simpan perubahan' : 'Ya, simpan draft' ?>"
+      data-confirm-tone="primary">
     <?= csrf_field() ?>
     <?php if ($d): ?><input type="hidden" name="id" value="<?= (int) $d['id'] ?>"><?php endif; ?>
 
@@ -107,7 +111,7 @@ $backUrl = $d ? url('documents/show', ['id' => $d['id']]) : url('documents');
                                 <input name="items[<?= $i ?>][qty]" type="number" step="any" min="0" value="<?= e(isset($it['qty']) ? $it['qty'] : 1) ?>" aria-label="Qty">
                                 <input name="items[<?= $i ?>][unit]" value="<?= e(isset($it['unit']) ? $it['unit'] : 'pcs') ?>" aria-label="Satuan">
                                 <input name="items[<?= $i ?>][price]" type="number" step="any" min="0" value="<?= e(isset($it['price']) ? $it['price'] : 0) ?>" aria-label="Harga satuan">
-                                <button type="button" class="btn" onclick="this.parentNode.remove();recalc()" aria-label="Hapus baris">&times;</button>
+                                <button type="button" class="btn remove-item" aria-label="Hapus baris">&times;</button>
                             </div>
                         <?php endforeach; ?>
                     </div>
@@ -146,9 +150,9 @@ $backUrl = $d ? url('documents/show', ['id' => $d['id']]) : url('documents');
                 <div class="card-h"><h2>Ringkasan</h2></div>
                 <div class="card-b stack">
                     <div class="po-only"><span class="mut small">Total setelah diskon</span><div class="total" id="total">Rp 0</div></div>
-                    <p class="hint" style="margin:0">Simpan sebagai draft dulu. Setelah itu klik Ajukan di halaman detail supaya nomor terbit.</p>
+                    <p class="hint" style="margin:0">Simpan dulu sebagai draft. Setelah itu klik Terbitkan di halaman detail supaya nomor terbit.</p>
                     <div class="form-actions">
-                        <button type="submit" class="btn p">Simpan draft</button>
+                        <button type="submit" class="btn p"><?= $d && $d['number'] ? 'Simpan perubahan' : 'Simpan draft' ?></button>
                         <a class="btn" href="<?= e($backUrl) ?>">Batal</a>
                     </div>
                 </div>
@@ -179,7 +183,7 @@ $backUrl = $d ? url('documents/show', ['id' => $d['id']]) : url('documents');
             '<input name="items[' + n + '][qty]" type="number" step="any" min="0" value="1" aria-label="Qty">' +
             '<input name="items[' + n + '][unit]" value="pcs" aria-label="Satuan">' +
             '<input name="items[' + n + '][price]" type="number" step="any" min="0" value="0" aria-label="Harga satuan">' +
-            '<button type="button" class="btn" onclick="this.parentNode.remove();recalc()" aria-label="Hapus baris">&times;</button>';
+            '<button type="button" class="btn remove-item" aria-label="Hapus baris">&times;</button>';
         document.getElementById('items').appendChild(row);
         n++;
         recalc();
@@ -289,6 +293,32 @@ $backUrl = $d ? url('documents/show', ['id' => $d['id']]) : url('documents');
             content_style: 'body{font-family:Arial,sans-serif;font-size:14px} img{max-width:100%;height:auto} td,th{padding:4px 6px}'
         });
     }
+    document.getElementById('items').addEventListener('click', function (e) {
+        var btn = e.target.closest('.remove-item');
+        if (!btn) { return; }
+        var row = btn.closest('.it');
+        if (!row) { return; }
+        var nameInput = row.querySelector('[name$="[name]"]');
+        var priceInput = row.querySelector('[name$="[price]"]');
+        var itemName = nameInput ? nameInput.value.trim() : '';
+        var itemPrice = priceInput ? (parseFloat(priceInput.value) || 0) : 0;
+        if (!itemName && itemPrice === 0) {
+            row.remove();
+            recalc();
+            return;
+        }
+        window.appConfirm({
+            title: 'Hapus baris barang?',
+            message: itemName ? 'Baris "' + itemName + '" akan dihapus dari daftar barang.' : 'Baris barang ini akan dihapus dari daftar.',
+            okText: 'Ya, hapus',
+            tone: 'danger'
+        }).then(function (ok) {
+            if (ok) {
+                row.remove();
+                recalc();
+            }
+        });
+    });
     document.getElementById('items').addEventListener('input', recalc);
     document.getElementById('discount').addEventListener('input', recalc);
     toggleType();
