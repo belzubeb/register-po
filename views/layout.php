@@ -86,6 +86,19 @@ $on = function ($routes) use ($route) { return in_array($route, $routes, true) ?
         </main>
     </div>
 </div>
+<dialog id="confirm-dialog" class="modal" aria-labelledby="confirm-dialog-title" closedby="any">
+    <div class="modal-h">
+        <h1 id="confirm-dialog-title">Konfirmasi</h1>
+        <button type="button" class="modal-x" command="close" commandfor="confirm-dialog" aria-label="Tutup">&times;</button>
+    </div>
+    <div class="modal-b">
+        <p class="modal-msg" id="confirm-dialog-msg"></p>
+    </div>
+    <form method="dialog" class="modal-f">
+        <button type="submit" class="btn" value="cancel" id="confirm-dialog-cancel" autofocus>Batal</button>
+        <button type="submit" class="btn p" value="confirm" id="confirm-dialog-ok">Lanjutkan</button>
+    </form>
+</dialog>
 <script>
     (function () {
         var sb = document.getElementById('sidebar'), mb = document.getElementById('menu-btn'), sc = document.getElementById('scrim');
@@ -97,6 +110,96 @@ $on = function ($routes) use ($route) { return in_array($route, $routes, true) ?
         }
         mb.addEventListener('click', toggle);
         sc.addEventListener('click', toggle);
+    })();
+</script>
+<script>
+    (function () {
+        var invokersSupported = 'commandForElement' in HTMLButtonElement.prototype;
+        if (!invokersSupported) {
+            document.addEventListener('click', function (e) {
+                var btn = e.target.closest('button[command][commandfor]');
+                if (!btn) { return; }
+                var dlg = document.getElementById(btn.getAttribute('commandfor'));
+                if (!dlg || typeof dlg.showModal !== 'function') { return; }
+                var cmd = btn.getAttribute('command');
+                if (cmd === 'show-modal' && !dlg.open) { dlg.showModal(); }
+                else if (cmd === 'close' && dlg.open) { dlg.close(''); }
+            });
+        }
+
+        if (!('closedBy' in HTMLDialogElement.prototype)) {
+            var isOutside = function (e, dialog) {
+                var r = dialog.getBoundingClientRect();
+                return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+            };
+            document.querySelectorAll('dialog[closedby="any"]').forEach(function (dialog) {
+                var pressedOutside = false;
+                dialog.addEventListener('pointerdown', function (e) { pressedOutside = isOutside(e, dialog); });
+                dialog.addEventListener('pointerup', function (e) {
+                    if (pressedOutside && isOutside(e, dialog) && dialog.open) { dialog.close(''); }
+                    pressedOutside = false;
+                });
+            });
+        }
+
+        var dlg = document.getElementById('confirm-dialog');
+        var titleEl = document.getElementById('confirm-dialog-title');
+        var msgEl = document.getElementById('confirm-dialog-msg');
+        var cancelBtn = document.getElementById('confirm-dialog-cancel');
+        var okBtn = document.getElementById('confirm-dialog-ok');
+        var resolver = null;
+
+        dlg.addEventListener('close', function () {
+            var confirmed = dlg.returnValue === 'confirm';
+            dlg.returnValue = '';
+            if (resolver) {
+                var resolve = resolver;
+                resolver = null;
+                resolve(confirmed);
+            }
+        });
+
+        window.appConfirm = function (opts) {
+            opts = opts || {};
+            titleEl.textContent = opts.title || 'Konfirmasi';
+            msgEl.textContent = opts.message || 'Lanjutkan tindakan ini?';
+            cancelBtn.textContent = opts.cancelText || 'Batal';
+            okBtn.textContent = opts.okText || 'Lanjutkan';
+            okBtn.className = opts.tone === 'danger' ? 'btn d' : 'btn p';
+            return new Promise(function (resolve) {
+                resolver = resolve;
+                dlg.showModal();
+                cancelBtn.focus();
+            });
+        };
+
+        document.addEventListener('submit', function (e) {
+            var form = e.target;
+            if (!form || !form.matches || !form.matches('form[data-confirm-message]')) { return; }
+            if (form.dataset.confirmed === '1') {
+                delete form.dataset.confirmed;
+                return;
+            }
+            e.preventDefault();
+            var submitter = e.submitter || null;
+            window.appConfirm({
+                title: form.dataset.confirmTitle || 'Konfirmasi',
+                message: form.dataset.confirmMessage,
+                okText: form.dataset.confirmOk || 'Lanjutkan',
+                cancelText: form.dataset.confirmCancel || 'Batal',
+                tone: form.dataset.confirmTone || 'primary'
+            }).then(function (ok) {
+                if (!ok) { return; }
+                if (window.tinymce) { window.tinymce.triggerSave(); }
+                form.dataset.confirmed = '1';
+                if (typeof form.requestSubmit === 'function') {
+                    if (submitter && form.contains(submitter) && !submitter.disabled) { form.requestSubmit(submitter); }
+                    else { form.requestSubmit(); }
+                } else {
+                    HTMLFormElement.prototype.submit.call(form);
+                }
+            });
+        });
     })();
 </script>
 <script>
