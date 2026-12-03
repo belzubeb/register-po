@@ -39,6 +39,11 @@ function verify_csrf() {
 function flash_set($type, $msg) { $_SESSION['flash'][$type][] = $msg; }
 function flash_get() { $f = isset($_SESSION['flash']) ? $_SESSION['flash'] : []; unset($_SESSION['flash']); return $f; }
 function old_keep($arr) { $_SESSION['old'] = $arr; }
+/** Pesan error untuk satu kolom (dari validasi server). */
+function ferr($k) { return isset($GLOBALS['__ferr'][$k]) ? $GLOBALS['__ferr'][$k] : ''; }
+/** Atribut aria + kelas untuk kolom yang error. */
+function ferr_attr($k) { return ferr($k) !== '' ? ' aria-invalid="true" aria-describedby="err_' . $k . '"' : ''; }
+function ferr_msg($k) { return ferr($k) !== '' ? '<div class="field-err" id="err_' . $k . '" role="alert">' . e(ferr($k)) . '</div>' : ''; }
 function old($k, $default = '') { return isset($GLOBALS['__old'][$k]) ? $GLOBALS['__old'][$k] : $default; }
 
 function rp($v) { return 'Rp ' . number_format((float) $v, 0, ',', '.'); }
