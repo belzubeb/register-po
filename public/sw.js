@@ -1,6 +1,6 @@
 /* Service worker minimal untuk PWA.
    Hanya menyimpan file statis (CSS, logo, ikon). Halaman aplikasi TIDAK di-cache karena berisi data dan sesi login. */
-var CACHE = 'register-po-v4-arsip';
+var CACHE = 'register-po-v5-ux';
 var STATIC = ['img/starion.png', 'img/icon-192.png', 'img/icon-512.png', 'img/favicon.png', 'offline.html'];
 
 self.addEventListener('install', function (e) {
