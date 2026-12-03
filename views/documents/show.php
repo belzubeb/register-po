@@ -93,7 +93,11 @@ $accept = '.' . implode(',.', Attachment::allowedExt());
             <div class="card-h"><h2>Bukti tanda tangan</h2><span class="mut small"><?= $attach ?> berkas</span></div>
             <div class="card-b">
                 <?php if ($can['upload']): ?>
-                    <form method="POST" action="<?= e(url('documents/bukti/upload')) ?>" enctype="multipart/form-data" class="stack" style="margin-bottom:1.25rem">
+                    <form method="POST" action="<?= e(url('documents/bukti/upload')) ?>" enctype="multipart/form-data" class="stack" style="margin-bottom:1.25rem"
+                          data-confirm-title="Unggah bukti tanda tangan?"
+                          data-confirm-message="Pastikan berkas bukti tanda tangan yang dipilih sudah sesuai."
+                          data-confirm-ok="Ya, unggah"
+                          data-confirm-tone="primary">
                         <?= csrf_field() ?>
                         <input type="hidden" name="id" value="<?= $id ?>">
                         <div>
@@ -123,7 +127,11 @@ $accept = '.' . implode(',.', Attachment::allowedExt());
                                         <a class="small" href="<?= e(url('documents/bukti/download', ['id' => $a['id']])) ?>">Unduh</a>
                                     <?php endif; ?>
                                     <?php if ($canDeleteAtt): ?>
-                                        <form method="POST" action="<?= e(url('documents/bukti/delete')) ?>" style="display:inline" onsubmit="return confirm('Hapus bukti ini?')">
+                                        <form method="POST" action="<?= e(url('documents/bukti/delete')) ?>" style="display:inline"
+                                              data-confirm-title="Hapus bukti tanda tangan?"
+                                              data-confirm-message="Berkas bukti yang dihapus tidak dapat dikembalikan."
+                                              data-confirm-ok="Ya, hapus"
+                                              data-confirm-tone="danger">
                                             <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $a['id'] ?>">
                                             <button type="submit" class="btn sm d" style="margin-left:.4rem">Hapus</button>
                                         </form>
@@ -183,9 +191,13 @@ $accept = '.' . implode(',.', Attachment::allowedExt());
                 <?php endif; ?>
 
                 <?php if ($can['terbitkan']): ?>
-                    <form method="POST" action="<?= e(url('documents/terbitkan')) ?>" onsubmit="return confirm('Terbitkan sekarang? Nomor akan dibuat dan tidak bisa dihapus.')">
+                    <form method="POST" action="<?= e(url('documents/terbitkan')) ?>"
+                          data-confirm-title="Terbitkan dokumen?"
+                          data-confirm-message="Nomor dokumen akan dibuat otomatis dan dokumen tidak dapat dihapus setelah terbit."
+                          data-confirm-ok="Ya, terbitkan"
+                          data-confirm-tone="primary">
                         <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>">
-                        <button class="btn p block"><?= icon('check') ?> Terbitkan</button>
+                        <button type="submit" class="btn p block"><?= icon('check') ?> Terbitkan</button>
                     </form>
                 <?php endif; ?>
 
@@ -194,9 +206,13 @@ $accept = '.' . implode(',.', Attachment::allowedExt());
                 <?php endif; ?>
 
                 <?php if ($can['tutup']): ?>
-                    <form method="POST" action="<?= e(url('documents/tutup')) ?>" onsubmit="return confirm('Tutup dokumen sekarang? Pastikan bukti tanda tangan sudah lengkap.')">
+                    <form method="POST" action="<?= e(url('documents/tutup')) ?>"
+                          data-confirm-title="Tutup dokumen?"
+                          data-confirm-message="Pastikan seluruh bukti tanda tangan sudah lengkap. Status dokumen akan menjadi Closed."
+                          data-confirm-ok="Ya, tutup dokumen"
+                          data-confirm-tone="primary">
                         <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>">
-                        <button class="btn p block"><?= icon('check') ?> Tutup dokumen</button>
+                        <button type="submit" class="btn p block"><?= icon('check') ?> Tutup dokumen</button>
                     </form>
                 <?php endif; ?>
 
@@ -240,9 +256,13 @@ $accept = '.' . implode(',.', Attachment::allowedExt());
                 <?php endif; ?>
 
                 <?php if ($can['delete']): ?>
-                    <form method="POST" action="<?= e(url('documents/delete')) ?>" onsubmit="return confirm('Hapus draft ini?')">
+                    <form method="POST" action="<?= e(url('documents/delete')) ?>"
+                          data-confirm-title="Hapus draft dokumen?"
+                          data-confirm-message="Draft yang dihapus beserta isinya tidak dapat dikembalikan."
+                          data-confirm-ok="Ya, hapus draft"
+                          data-confirm-tone="danger">
                         <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>">
-                        <button class="btn d block">Hapus draft</button>
+                        <button type="submit" class="btn d block">Hapus draft</button>
                     </form>
                 <?php endif; ?>
             </div>
