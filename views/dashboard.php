@@ -15,10 +15,12 @@ $without = isset($tanpaBukti) ? (int) $tanpaBukti : 0;
     </div>
 </div>
 
+<p class="flow-hint">Alur: <b>Draft</b> &rarr; <b>Terbit</b> (nomor dibuat, PDF dicetak &amp; ditandatangani) &rarr; unggah bukti tanda tangan &rarr; <b>Selesai</b>. <a href="<?= e(url('panduan')) ?>">Baca panduan lengkap</a></p>
+
 <div class="kpis">
     <div class="kpi"><span class="ico"><?= icon('edit') ?></span><div><b><?= $c('draft') ?></b><span>Draft</span></div></div>
     <div class="kpi <?= $c('terbit') ? 'warn' : '' ?>"><span class="ico"><?= icon('clock') ?></span><div><b><?= $c('terbit') ?></b><span>Terbit, menunggu bukti</span></div></div>
-    <div class="kpi ok"><span class="ico"><?= icon('check') ?></span><div><b><?= $c('closed') ?></b><span>Closed</span></div></div>
+    <div class="kpi ok"><span class="ico"><?= icon('check') ?></span><div><b><?= $c('closed') ?></b><span>Selesai</span></div></div>
     <div class="kpi <?= $c('batal') ? 'bad' : '' ?>"><span class="ico"><?= icon('alert') ?></span><div><b><?= $c('batal') ?></b><span>Batal</span></div></div>
 </div>
 
