@@ -34,8 +34,9 @@ $without = isset($tanpaBukti) ? (int) $tanpaBukti : 0;
 <?php if ($mode === 'admin'): ?>
     <div class="cols">
         <section class="card flush">
-            <div class="card-h"><h2>Perlu ditindak</h2><span class="mut small"><?= count($todo) ?> dokumen</span></div>
+            <div class="card-h"><h2>Perlu ditindak</h2><span class="mut small"><?= (int) $todoTotal ?> dokumen</span></div>
             <div class="card-b"><?php partial('documents/_table', ['docs' => $todo]); ?></div>
+            <?= $todoPager ?>
         </section>
         <section class="card flush">
             <div class="card-h"><h2>Dokumen terbaru</h2><a class="small" href="<?= e(url('documents')) ?>">Lihat semua</a></div>
@@ -49,7 +50,7 @@ $without = isset($tanpaBukti) ? (int) $tanpaBukti : 0;
             <div class="card-b"><?php partial('documents/_table', ['docs' => $recentDocs]); ?></div>
         </section>
         <section class="card flush">
-            <div class="card-h"><h2>Aktivitas terbaru</h2><a class="small" href="<?= e(url('activity')) ?>">Lihat semua</a></div>
+            <div class="card-h"><h2>Aktivitas terbaru</h2><a class="small" href="<?= e(url('activity')) ?>">Buka log</a></div>
             <div class="card-b"><?php partial('_logs', ['logs' => $recent]); ?></div>
         </section>
     </div>

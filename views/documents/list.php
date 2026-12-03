@@ -2,7 +2,7 @@
 $hasFilter = !empty($filters);
 ?>
 <div class="page-h">
-    <div><h1>Dokumen</h1><p class="sub">Proposal dan PO yang bisa lu lihat.</p></div>
+    <div><h1>Dokumen</h1><p class="sub"><?= $isDev ? 'Proposal dan PO per departemen.' : 'Proposal dan PO departemen Anda.' ?></p></div>
     <div class="acts">
         <?php if ($canCreate): ?><a class="btn p" href="<?= e(url('documents/create')) ?>"><?= icon('plus') ?> Dokumen baru</a><?php endif; ?>
     </div>
@@ -46,6 +46,9 @@ $hasFilter = !empty($filters);
         <button class="btn" type="submit">Terapkan</button>
         <?php if ($hasFilter): ?><a class="btn" href="<?= e(url('documents')) ?>">Reset</a><?php endif; ?>
     </form>
+<?php if (!$isDev): ?>
     <div class="card-b"><?php partial('documents/_table', ['docs' => $docs]); ?></div>
+<?php endif; ?>
 </section>
+<?php if ($isDev) { partial('documents/_devcards', ['cards' => $cards, 'filters' => $filters]); } ?>
 <?= $pager ?>

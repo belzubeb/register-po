@@ -56,7 +56,7 @@ $on = function ($routes) use ($route) { return in_array($route, $routes, true) ?
             <a href="<?= e(url('akun')) ?>"<?= $on(['akun']) ?>><?= icon('user') ?> Akun saya</a>
             <?php if (Policy::isDev($user)): ?>
                 <div class="sep">Developer</div>
-                <a href="<?= e(url('activity')) ?>"<?= $on(['activity']) ?>><?= icon('activity') ?> Aktivitas</a>
+                <a href="<?= e(url('activity')) ?>"<?= $on(['activity']) ?>><?= icon('activity') ?> Log aktivitas</a>
                 <a href="<?= e(url('users')) ?>"<?= $on(['users']) ?>><?= icon('users') ?> Pengguna</a>
             <?php endif; ?>
         </nav>
