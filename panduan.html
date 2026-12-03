@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Panduan Register PO v3 (Arsip)</title>
+    <title>Panduan Pengguna - Register PO</title>
     <style>
         body { font-family: system-ui, -apple-system, sans-serif; line-height: 1.6; color: #333; max-width: 800px; margin: 2rem auto; padding: 0 1rem; }
         h1, h2, h3 { color: #1F3864; }
@@ -17,55 +17,43 @@
     </style>
 </head>
 <body>
-    <h1>Panduan Register PO v3</h1>
+    <h1>Panduan Pengguna</h1>
     <p>Sistem Pengajuan dan Arsip Dokumen PT WOOIN.</p>
 
     <div class="card">
-        <h2>🔄 Alur Dokumen</h2>
+        <h2>Alur Dokumen</h2>
         <p>
-            <span class="badge badge-draft">Draft</span> &rarr; 
-            <span class="badge badge-terbit">Terbit</span> &rarr; 
+            <span class="badge badge-draft">Draft</span> &rarr;
+            <span class="badge badge-terbit">Terbit</span> &rarr;
             <span class="badge badge-closed">Closed</span>
         </p>
         <ul>
-            <li><b>Draft</b>: Dokumen belum bernomor, bebas diubah.</li>
-            <li><b>Terbit</b>: Nomor dibuat otomatis, cetak PDF untuk tanda tangan.</li>
-            <li><b>Closed</b>: Bukti tanda tangan sudah diunggah, arsip final.</li>
-            <li><b>Batal</b>: Dibatalkan dengan alasan, nomor terkunci.</li>
+            <li><b>Draft</b>: dokumen belum bernomor dan masih dapat diubah.</li>
+            <li><b>Terbit</b>: nomor dibuat secara otomatis; dokumen dicetak dalam bentuk PDF untuk ditandatangani.</li>
+            <li><b>Closed</b>: bukti tanda tangan telah diunggah dan arsip dinyatakan selesai.</li>
+            <li><b>Batal</b>: dokumen dibatalkan dengan alasan; nomor tetap tercatat dan tidak dapat digunakan kembali.</li>
         </ul>
     </div>
 
     <div class="card">
-        <h2>👥 Peran</h2>
-        <h3>1. Admin Departemen</h3>
+        <h2>Hal yang Dapat Dilakukan</h2>
         <ul>
-            <li>Buat PO & Proposal departemen sendiri.</li>
-            <li>Terbitkan nomor dokumen.</li>
-            <li>Unggah scan bukti tanda tangan (Maks 10 file, @10MB).</li>
-            <li>Tutup dokumen (Closed).</li>
-        </ul>
-        <h3>2. Developer</h3>
-        <ul>
-            <li>Pantau semua dokumen (Read-only).</li>
-            <li>Cetak PDF semua departemen.</li>
-            <li>Kelola akun & log aktivitas.</li>
+            <li>Membuat PO dan Proposal untuk departemen Anda.</li>
+            <li>Menerbitkan nomor dokumen.</li>
+            <li>Mengunggah hasil pindai bukti tanda tangan (maksimal 10 berkas, masing-masing 10 MB).</li>
+            <li>Menutup dokumen (Closed).</li>
+            <li>Merevisi, membuka kembali, atau membatalkan dokumen dengan menyertakan alasan.</li>
+            <li>Mengganti kata sandi melalui menu <b>Akun saya</b>.</li>
         </ul>
     </div>
 
     <div class="card">
-        <h2>📁 Teknis Lampiran</h2>
+        <h2>Berkas Bukti Tanda Tangan</h2>
         <ul>
-            <li>Lokasi: <code>storage/attachments/</code> (Akses langsung ditutup).</li>
-            <li>Ekstensi: PDF, PNG, JPG, WEBP, DOCX, XLSX, ZIP.</li>
-            <li>Nama file diacak di disk untuk keamanan.</li>
+            <li>Jenis berkas yang diterima: PDF, PNG, JPG, WEBP, DOCX, XLSX, dan ZIP.</li>
+            <li>Ukuran maksimal 10 MB per berkas dan maksimal 10 berkas per dokumen.</li>
+            <li>Berkas hanya dapat diakses melalui aplikasi setelah masuk dengan akun Anda.</li>
         </ul>
-    </div>
-
-    <div class="card">
-        <h2>⚙️ Konfigurasi Server</h2>
-        <p>Sesuaikan <code>php.ini</code> untuk mendukung unggahan:</p>
-        <code>upload_max_filesize = 10M</code><br>
-        <code>post_max_size = 12M</code>
     </div>
 </body>
 </html>
