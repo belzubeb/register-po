@@ -1250,3 +1250,102 @@ body.login {
     color: #000
   }
 }
+/* Pagination bernomor */
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+  margin: 1rem 0 1.5rem;
+  font-size: .9rem
+}
+
+.card .pager {
+  margin: 0;
+  padding: .85rem 1.25rem;
+  border-top: 1px solid var(--line-2)
+}
+
+.pager a,
+.pager span.on,
+.pager span.off {
+  min-width: 2.1rem;
+  padding: .3rem .65rem;
+  text-align: center;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  background: var(--surface);
+  text-decoration: none
+}
+
+.pager a:hover {
+  background: var(--brand-soft);
+  border-color: var(--brand-2)
+}
+
+.pager span.on {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+  font-weight: 600
+}
+
+.pager span.off {
+  color: var(--ink-3);
+  background: var(--neutral-bg);
+  cursor: default
+}
+
+.pager .gap {
+  color: var(--ink-3)
+}
+
+.pager .info {
+  margin-left: .5rem;
+  color: var(--ink-3);
+  font-size: .8rem
+}
+
+/* Kartu per departemen (Log dan Dokumen untuk Developer) */
+.dgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+  gap: 1.25rem;
+  align-items: start
+}
+
+.dgrid .dcard {
+  margin-bottom: 0
+}
+
+.dtitle {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  min-width: 0
+}
+
+.dtitle h2 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap
+}
+
+.dcode {
+  flex: none;
+  padding: .2rem .55rem;
+  border-radius: .45rem;
+  background: var(--brand);
+  color: #fff;
+  font-size: .78rem;
+  font-weight: 700;
+  letter-spacing: .03em
+}
+
+.dfoot {
+  padding: .8rem 1.25rem;
+  border-top: 1px solid var(--line-2);
+  font-size: .9rem;
+  text-align: right
+}

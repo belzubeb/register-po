@@ -5,7 +5,7 @@ $roleOptions = ['admin' => 'Admin dept', 'dev' => 'Developer (pantau)'];
 
 <div class="cols wide">
     <section class="card flush">
-        <div class="card-h"><h2>Daftar pengguna</h2><span class="mut small"><?= count($users) ?> akun</span></div>
+        <div class="card-h"><h2>Daftar pengguna</h2><span class="mut small"><?= (int) $totalUsers ?> akun</span></div>
         <div class="card-b"><div class="tw"><table>
             <thead><tr><th>Nama</th><th>Email</th><th>Peran</th><th>Dept</th><th>Aksi</th></tr></thead>
             <tbody>
@@ -50,6 +50,7 @@ $roleOptions = ['admin' => 'Admin dept', 'dev' => 'Developer (pantau)'];
             <?php endforeach; ?>
             </tbody>
         </table></div></div>
+        <?= $pager ?>
     </section>
 
     <form method="POST" action="<?= e(url('users/store')) ?>" class="card">

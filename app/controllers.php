@@ -5,7 +5,7 @@ function authorize($ability, $d = null)
     $u = Auth::user();
     $args = $d === null ? [$u] : [$u, $d];
     if (!call_user_func_array(['Policy', $ability], $args)) {
-        abort(403, 'Lu tidak punya izin untuk tindakan ini.');
+        abort(403, 'Anda tidak memiliki izin untuk tindakan ini.');
     }
 }
 /** Halaman khusus Developer (pantau semua + kelola akun). */
@@ -27,15 +27,35 @@ function fail_back($route, $params, $errors)
     old_keep($_POST);
     redirect($route, $params);
 }
-function pager_html($total, $page, $per, $route, $params)
+/** Nomor halaman dari query string, minimal 1. */
+function page_num($key = 'page')
+{
+    return max(1, (int) (isset($_GET[$key]) ? $_GET[$key] : 1));
+}
+/** Pagination bernomor: Sebelumnya 1 2 [3] 4 ... 9 Berikutnya. */
+function pager_html($total, $page, $per, $route, $params, $key = 'page')
 {
     $pages = (int) ceil($total / $per);
     if ($pages <= 1) { return ''; }
-    $h = '<div class="acts" style="justify-content:center;margin:1rem 0">';
-    if ($page > 1) { $h .= '<a class="btn sm" href="' . e(url($route, $params + ['page' => $page - 1])) . '">&larr; Sebelumnya</a>'; }
-    $h .= '<span class="mut small">Halaman ' . $page . ' dari ' . $pages . '</span>';
-    if ($page < $pages) { $h .= '<a class="btn sm" href="' . e(url($route, $params + ['page' => $page + 1])) . '">Berikutnya &rarr;</a>'; }
-    return $h . '</div>';
+    $page = min(max(1, $page), $pages);
+    $href = function ($p) use ($route, $params, $key) { return e(url($route, array_merge($params, [$key => $p]))); };
+
+    $nums = [1, $pages];
+    for ($i = $page - 1; $i <= $page + 1; $i++) { if ($i >= 1 && $i <= $pages) { $nums[] = $i; } }
+    $nums = array_values(array_unique($nums));
+    sort($nums);
+
+    $h = '<nav class="pager" aria-label="Halaman">';
+    $h .= $page > 1 ? '<a href="' . $href($page - 1) . '" rel="prev">&larr; Sebelumnya</a>' : '<span class="off">&larr; Sebelumnya</span>';
+    $prev = 0;
+    foreach ($nums as $n) {
+        if ($n - $prev > 1) { $h .= '<span class="gap">&hellip;</span>'; }
+        $h .= $n === $page ? '<span class="on" aria-current="page">' . $n . '</span>' : '<a href="' . $href($n) . '">' . $n . '</a>';
+        $prev = $n;
+    }
+    $h .= $page < $pages ? '<a href="' . $href($page + 1) . '" rel="next">Berikutnya &rarr;</a>' : '<span class="off">Berikutnya &rarr;</span>';
+    $h .= '<span class="info">' . (int) $total . ' data</span></nav>';
+    return $h;
 }
 
 /* ---------- auth ---------- */
@@ -79,16 +99,20 @@ function dashboard_index()
 
     $dept = (int) $u['department_id'];
     $counts = Document::countsByStatus('d.department_id = ?', [$dept]);
+    $todoWhere = "d.department_id = ? AND (d.status = 'draft' OR (d.status = 'terbit'
+                AND NOT EXISTS (SELECT 1 FROM document_attachments a WHERE a.document_id = d.id)))";
+    $per = 8;
+    $tp = page_num('tp');
+    $todoTotal = (int) DB::one('SELECT COUNT(*) AS c FROM documents d WHERE ' . $todoWhere, [$dept])['c'];
+    $tp = min($tp, max(1, (int) ceil($todoTotal / $per)));
     render('dashboard', [
         'title' => 'Dashboard',
         'mode' => 'admin',
         'counts' => $counts,
         'tanpaBukti' => Document::terbitTanpaBukti('d.department_id = ?', [$dept]),
-        'todo' => Document::listRows(
-            "d.department_id = ? AND (d.status = 'draft' OR (d.status = 'terbit'
-                AND NOT EXISTS (SELECT 1 FROM document_attachments a WHERE a.document_id = d.id)))",
-            [$dept], 50
-        ),
+        'todo' => Document::listRows($todoWhere, [$dept], $per, ($tp - 1) * $per),
+        'todoTotal' => $todoTotal,
+        'todoPager' => pager_html($todoTotal, $tp, $per, 'dashboard', [], 'tp'),
         'recent' => Document::listRows('d.department_id = ?', [$dept], 8),
     ]);
 }
@@ -126,21 +150,60 @@ function documents_index()
     }
 
     $w = implode(' AND ', $where);
-    $page = max(1, (int) (isset($_GET['page']) ? $_GET['page'] : 1));
-    $per = 20;
-    $c = DB::one('SELECT COUNT(*) AS c FROM documents d WHERE ' . $w, $params);
-    $docs = Document::listRows($w, $params, $per, ($page - 1) * $per);
+    $isDev = Policy::isDev($u);
+    $page = page_num('page');
 
-    render('documents/list', [
+    $view = [
         'title' => 'Dokumen',
-        'docs' => $docs,
         'filters' => $filters,
-        'pager' => pager_html((int) $c['c'], $page, $per, 'documents', $filters),
         'canCreate' => Policy::create($u),
-        'isDev' => Policy::isDev($u),
-        'departments' => Policy::isDev($u) ? DB::all('SELECT id, code, name FROM departments ORDER BY code') : [],
+        'isDev' => $isDev,
+        'departments' => $isDev ? DB::all('SELECT id, code, name FROM departments ORDER BY code') : [],
         'years' => DB::all("SELECT DISTINCT year FROM documents WHERE year IS NOT NULL ORDER BY year DESC"),
-    ]);
+    ];
+
+    if ($isDev) {
+        // Developer: dokumen dikelompokkan per departemen (satu kartu per departemen).
+        if (!empty($filters['dept'])) {
+            // Satu departemen dipilih: satu kartu, dokumennya dipaginasi.
+            $per = 15;
+            $dept = DB::one('SELECT id, code, name FROM departments WHERE id = ?', [(int) $filters['dept']]);
+            $c = (int) DB::one('SELECT COUNT(*) AS c FROM documents d WHERE ' . $w, $params)['c'];
+            $page = min($page, max(1, (int) ceil($c / $per)));
+            $cards = $dept ? [['dept' => $dept, 'total' => $c, 'docs' => Document::listRows($w, $params, $per, ($page - 1) * $per), 'single' => true]] : [];
+            $view['pager'] = pager_html($c, $page, $per, 'documents', $filters);
+        } else {
+            // Semua departemen: kartu dipaginasi, tiap kartu menampilkan beberapa dokumen terbaru.
+            $perCards = 4;
+            $peek = 5;
+            $rows = DB::all('SELECT dp.id, dp.code, dp.name, COUNT(d.id) AS total
+                             FROM documents d JOIN departments dp ON dp.id = d.department_id
+                             WHERE ' . $w . ' GROUP BY dp.id, dp.code, dp.name ORDER BY dp.code', $params);
+            $totalCards = count($rows);
+            $page = min($page, max(1, (int) ceil($totalCards / $perCards)));
+            $cards = [];
+            foreach (array_slice($rows, ($page - 1) * $perCards, $perCards) as $r) {
+                $cards[] = [
+                    'dept' => ['id' => $r['id'], 'code' => $r['code'], 'name' => $r['name']],
+                    'total' => (int) $r['total'],
+                    'docs' => Document::listRows($w . ' AND d.department_id = ?', array_merge($params, [(int) $r['id']]), $peek, 0),
+                    'single' => false,
+                ];
+            }
+            $view['pager'] = pager_html($totalCards, $page, $perCards, 'documents', $filters);
+        }
+        $view['cards'] = $cards;
+        render('documents/list', $view);
+        return;
+    }
+
+    // Admin: daftar biasa, dipaginasi.
+    $per = 15;
+    $c = (int) DB::one('SELECT COUNT(*) AS c FROM documents d WHERE ' . $w, $params)['c'];
+    $page = min($page, max(1, (int) ceil($c / $per)));
+    $view['docs'] = Document::listRows($w, $params, $per, ($page - 1) * $per);
+    $view['pager'] = pager_html($c, $page, $per, 'documents', $filters);
+    render('documents/list', $view);
 }
 
 function form_data($d)
@@ -327,7 +390,11 @@ function documents_show()
         'derived' => DB::all('SELECT id, number FROM documents WHERE ref_document_id = ?', [$d['id']]),
         'attachments' => Document::attachments($d['id']),
         'revisions' => DB::all('SELECT r.*, u.name AS user_name FROM document_revisions r LEFT JOIN users u ON u.id = r.created_by WHERE r.document_id = ? ORDER BY r.revision DESC', [$d['id']]),
-        'logs' => DB::all('SELECT l.*, u.name AS user_name FROM activity_logs l LEFT JOIN users u ON u.id = l.user_id WHERE l.document_id = ? ORDER BY l.id DESC', [$d['id']]),
+        // Log aktivitas hanya ditampilkan untuk Developer.
+        'logs' => Policy::lihatAktivitas($u)
+            ? DB::all('SELECT l.*, u.name AS user_name FROM activity_logs l LEFT JOIN users u ON u.id = l.user_id WHERE l.document_id = ? ORDER BY l.id DESC LIMIT 100', [$d['id']])
+            : [],
+        'showLog' => Policy::lihatAktivitas($u),
         'can' => [
             'view'      => Policy::view($u, $d),
             'update'    => Policy::update($u, $d),
@@ -510,32 +577,90 @@ function documents_bukti_delete()
     redirect('documents/show', ['id' => $d['id']]);
 }
 
-/* ---------- panduan ---------- */
+/* ---------- panduan (untuk pengguna) ---------- */
 function panduan_index()
 {
-    render('panduan', ['title' => 'Panduan', 'role' => Auth::user()['role'], 'mine' => Auth::user()['role']]);
+    render('panduan', ['title' => 'Panduan']);
 }
 
 /* ---------- developer: log aktivitas ---------- */
+/** Ekspresi SQL: departemen pelaku aktivitas. 0 = Developer / tanpa departemen. */
+function log_dept_sql()
+{
+    return 'COALESCE(u.department_id, CASE WHEN u.id IS NULL THEN d.department_id END, 0)';
+}
 function activity_index()
 {
     require_dev();
-    $page = max(1, (int) (isset($_GET['page']) ? $_GET['page'] : 1));
-    $per = 50;
-    $c = DB::one('SELECT COUNT(*) AS c FROM activity_logs');
-    $logs = DB::all('SELECT l.*, u.name AS user_name, d.number AS doc_number, d.id AS doc_id
-                     FROM activity_logs l LEFT JOIN users u ON u.id = l.user_id LEFT JOIN documents d ON d.id = l.document_id
-                     ORDER BY l.id DESC LIMIT ' . $per . ' OFFSET ' . (($page - 1) * $per));
-    render('activity', ['title' => 'Aktivitas', 'logs' => $logs, 'pager' => pager_html((int) $c['c'], $page, $per, 'activity', [])]);
+    $dsql = log_dept_sql();
+    $from = 'FROM activity_logs l LEFT JOIN users u ON u.id = l.user_id LEFT JOIN documents d ON d.id = l.document_id';
+
+    // Rincian satu departemen (atau Developer): daftar aktivitas, dipaginasi.
+    if (isset($_GET['dept']) && $_GET['dept'] !== '') {
+        $deptId = (int) $_GET['dept'];
+        $dept = $deptId === 0
+            ? ['id' => 0, 'code' => 'DEV', 'name' => 'Developer']
+            : DB::one('SELECT id, code, name FROM departments WHERE id = ?', [$deptId]);
+        if (!$dept) { abort(404, 'Departemen tidak ditemukan.'); }
+
+        $per = 20;
+        $total = (int) DB::one('SELECT COUNT(*) AS c ' . $from . ' WHERE ' . $dsql . ' = ?', [$deptId])['c'];
+        $page = min(page_num('page'), max(1, (int) ceil($total / $per)));
+        $logs = DB::all('SELECT l.*, u.name AS user_name, d.number AS doc_number, d.id AS doc_id ' . $from
+            . ' WHERE ' . $dsql . ' = ? ORDER BY l.id DESC LIMIT ' . $per . ' OFFSET ' . (($page - 1) * $per), [$deptId]);
+        render('activity', [
+            'title' => 'Log ' . $dept['code'],
+            'mode' => 'detail',
+            'dept' => $dept,
+            'total' => $total,
+            'logs' => $logs,
+            'pager' => pager_html($total, $page, $per, 'activity', ['dept' => $deptId]),
+        ]);
+        return;
+    }
+
+    // Ringkasan: satu kartu per departemen + satu kartu Developer, dipaginasi.
+    $depts = DB::all('SELECT id, code, name FROM departments ORDER BY code');
+    $depts[] = ['id' => 0, 'code' => 'DEV', 'name' => 'Developer'];
+
+    $stats = [];
+    foreach (DB::all('SELECT ' . $dsql . ' AS dept_id, COUNT(*) AS total, MAX(l.created_at) AS last_at ' . $from . ' GROUP BY dept_id') as $r) {
+        $stats[(int) $r['dept_id']] = $r;
+    }
+
+    $perCards = 6;
+    $page = min(page_num('page'), max(1, (int) ceil(count($depts) / $perCards)));
+    $cards = [];
+    foreach (array_slice($depts, ($page - 1) * $perCards, $perCards) as $dp) {
+        $id = (int) $dp['id'];
+        $cards[] = [
+            'dept' => $dp,
+            'total' => isset($stats[$id]) ? (int) $stats[$id]['total'] : 0,
+            'last_at' => isset($stats[$id]) ? $stats[$id]['last_at'] : null,
+            'logs' => DB::all('SELECT l.*, u.name AS user_name, d.number AS doc_number, d.id AS doc_id ' . $from
+                . ' WHERE ' . $dsql . ' = ? ORDER BY l.id DESC LIMIT 5', [$id]),
+        ];
+    }
+    render('activity', [
+        'title' => 'Log Aktivitas',
+        'mode' => 'cards',
+        'cards' => $cards,
+        'pager' => pager_html(count($depts), $page, $perCards, 'activity', []),
+    ]);
 }
 
 /* ---------- developer: kelola akun ---------- */
 function users_index()
 {
     require_dev();
+    $per = 10;
+    $total = (int) DB::one('SELECT COUNT(*) AS c FROM users')['c'];
+    $page = min(page_num('page'), max(1, (int) ceil($total / $per)));
     render('users', [
         'title' => 'Pengguna',
-        'users' => DB::all('SELECT u.*, d.code AS dept_code FROM users u LEFT JOIN departments d ON d.id = u.department_id ORDER BY u.role DESC, d.code, u.name'),
+        'users' => DB::all('SELECT u.*, d.code AS dept_code FROM users u LEFT JOIN departments d ON d.id = u.department_id ORDER BY u.role DESC, d.code, u.name LIMIT ' . $per . ' OFFSET ' . (($page - 1) * $per)),
+        'totalUsers' => $total,
+        'pager' => pager_html($total, $page, $per, 'users', []),
         'departments' => DB::all('SELECT * FROM departments ORDER BY code'),
     ]);
 }

@@ -248,9 +248,11 @@ $accept = '.' . implode(',.', Attachment::allowedExt());
             </div>
         </section>
 
+        <?php if (!empty($showLog)): ?>
         <section class="card">
-            <div class="card-h"><h2>Aktivitas</h2></div>
+            <div class="card-h"><h2>Log aktivitas</h2></div>
             <div class="card-b"><?php partial('_timeline', ['logs' => $logs]); ?></div>
         </section>
+        <?php endif; ?>
     </aside>
 </div>
