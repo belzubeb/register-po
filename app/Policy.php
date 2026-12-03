@@ -96,6 +96,12 @@ class Policy
             && in_array($d['status'], Document::DOWNLOADABLE, true);
     }
 
+    /** Bukti tanda tangan berisi salinan dokumen lengkap; hanya pemilik departemen atau dev. */
+    public static function downloadBukti($u, $d)
+    {
+        return self::view($u, $d) && self::seePrices($u, $d);
+    }
+
     public static function kelolaUser($u) { return self::isDev($u); }
 
     public static function lihatAktivitas($u) { return self::isDev($u); }

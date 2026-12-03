@@ -404,10 +404,11 @@ function documents_show()
             'tutup'     => Policy::tutup($u, $d),
             'revisi'    => Policy::revisi($u, $d),
             'reopen'    => Policy::bukaKembali($u, $d),
-            'upload'    => Policy::uploadBukti($u, $d),
-            'hapusBukti'=> Policy::hapusBukti($u, $d),
-            'download'  => Policy::download($u, $d),
-            'prices'    => Policy::seePrices($u, $d),
+            'upload'        => Policy::uploadBukti($u, $d),
+            'hapusBukti'    => Policy::hapusBukti($u, $d),
+            'download'      => Policy::download($u, $d),
+            'downloadBukti' => Policy::downloadBukti($u, $d),
+            'prices'        => Policy::seePrices($u, $d),
         ],
     ]);
 }
@@ -540,6 +541,7 @@ function documents_bukti_download()
     $att = Attachment::find(isset($_GET['id']) ? $_GET['id'] : 0);
     if (!$att) { abort(404, 'Berkas bukti tidak ditemukan.'); }
     $d = load_doc($att['document_id']);
+    authorize('downloadBukti', $d);
     $path = Attachment::path($att);
     if ($path === null) { abort(404, 'Berkas bukti tidak ditemukan di server.'); }
 

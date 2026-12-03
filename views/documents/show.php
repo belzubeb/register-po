@@ -123,8 +123,10 @@ $accept = '.' . implode(',.', Attachment::allowedExt());
                                 <td class="r num"><?= e(Attachment::human($a['size'])) ?></td>
                                 <td><?= e($a['user_name'] ?: '-') ?><div class="mut small"><?= e(fmt_dt($a['uploaded_at'])) ?></div></td>
                                 <td>
-                                    <?php if ($can['view']): ?>
+                                    <?php if (!empty($can['downloadBukti'])): ?>
                                         <a class="small" href="<?= e(url('documents/bukti/download', ['id' => $a['id']])) ?>">Unduh</a>
+                                    <?php elseif (!$canDeleteAtt): ?>
+                                        <span class="mut small">&mdash;</span>
                                     <?php endif; ?>
                                     <?php if ($canDeleteAtt): ?>
                                         <form method="POST" action="<?= e(url('documents/bukti/delete')) ?>" style="display:inline"
