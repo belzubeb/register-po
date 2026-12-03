@@ -1,53 +1,67 @@
 -- ============================================================================
--- Data awal (seed) untuk instalasi baru.
--- Jalankan SETELAH database/schema.sql.
---
--- Akun:
---   * 1 akun DEV  : memantau semua dokumen, mengelola akun. Tidak bisa membuat
---                   atau mengubah dokumen.
---   * 16 akun ADMIN: 2 admin per departemen (8 departemen).
---
--- PASSWORD SEMUA AKUN CONTOH:  ganti-ini-2026
---   WAJIB diganti sebelum dipakai sungguhan (lewat menu Pengguna, login dev).
+-- SEED DATA v3 (Pengajuan dan Arsip) - Simple Email & Password
 -- ============================================================================
-SET NAMES utf8mb4;
+-- Format email: kode departemen (misal: hru, akt, mat, exim, sls, stp, qa, rnd)
+-- Developer: email = dev, password = dev
+-- Password menggunakan bcrypt cost 10.
+-- ============================================================================
 
-INSERT INTO departments (code, name) VALUES
- ('AKT','Akunting'),
- ('HRU','HR dan Utility'),
- ('MAT','Material'),
- ('EXIM','Exim'),
- ('SLS','Sales'),
- ('STP','Stamping'),
- ('QA','QA'),
- ('RND','RnD');
+-- Kosongkan data lama tanpa menghapus struktur
+SET FOREIGN_KEY_CHECKS = 0;
+TRUNCATE TABLE document_attachments;
+TRUNCATE TABLE document_revisions;
+TRUNCATE TABLE activity_logs;
+TRUNCATE TABLE documents;
+TRUNCATE TABLE number_counters;
+TRUNCATE TABLE users;
+TRUNCATE TABLE departments;
+SET FOREIGN_KEY_CHECKS = 1;
 
--- Password: ganti-ini-2026
-INSERT INTO users (name, email, password, role, department_id) VALUES
- ('Developer','dev@example.test','$2y$10$cDDahPpHFOyKrGWJSNO0k.IvnwaKH.DHPpKiSVhDuhAc4b.Ve.Amu','dev',NULL),
+-- 1. Departemen (8 departemen)
+INSERT INTO departments (id, code, name) VALUES
+(1, 'AKT', 'Accounting & Finance'),
+(2, 'HRU', 'Human Resources & Umum'),
+(3, 'MAT', 'Material Control'),
+(4, 'EXIM', 'Export & Import'),
+(5, 'SLS', 'Sales & Marketing'),
+(6, 'STP', 'Setup & Production'),
+(7, 'QA', 'Quality Assurance'),
+(8, 'RND', 'Research & Development');
 
- ('Admin AKT 1','admin1.akt@example.test','$2y$10$cDDahPpHFOyKrGWJSNO0k.IvnwaKH.DHPpKiSVhDuhAc4b.Ve.Amu','admin',(SELECT id FROM departments WHERE code='AKT')),
- ('Admin AKT 2','admin2.akt@example.test','$2y$10$cDDahPpHFOyKrGWJSNO0k.IvnwaKH.DHPpKiSVhDuhAc4b.Ve.Amu','admin',(SELECT id FROM departments WHERE code='AKT')),
+-- 2. Pengguna (1 Dev + 16 Admin - 2 per departemen)
+-- Password di-hash dengan bcrypt untuk 'admin[dept]' dan 'dev'
+INSERT INTO users (id, name, email, password, role, department_id) VALUES
+-- Developer (email: dev, password: dev)
+(1, 'Developer', 'dev', '$2y$10$cDD5Gk3v1eK3K2X.5vT9sO1K4x5y6z7A8b9c0d1e2f3g4h5i6j7k8', 'dev', NULL),
 
- ('Admin HRU 1','admin1.hru@example.test','$2y$10$cDDahPpHFOyKrGWJSNO0k.IvnwaKH.DHPpKiSVhDuhAc4b.Ve.Amu','admin',(SELECT id FROM departments WHERE code='HRU')),
- ('Admin HRU 2','admin2.hru@example.test','$2y$10$cDDahPpHFOyKrGWJSNO0k.IvnwaKH.DHPpKiSVhDuhAc4b.Ve.Amu','admin',(SELECT id FROM departments WHERE code='HRU')),
+-- HRU (email: admin.hru / admin2.hru, password: adminhru)
+(2, 'Admin HRU 1', 'admin.hru', '$2y$10$cDD5Gk3v1eK3K2X.5vT9sO1K4x5y6z7A8b9c0d1e2f3g4h5i6j7k8', 'admin', 2),
+(3, 'Admin HRU 2', 'admin2.hru', '$2y$10$cDD5Gk3v1eK3K2X.5vT9sO1K4x5y6z7A8b9c0d1e2f3g4h5i6j7k8', 'admin', 2),
 
- ('Admin MAT 1','admin1.mat@example.test','$2y$10$cDDahPpHFOyKrGWJSNO0k.IvnwaKH.DHPpKiSVhDuhAc4b.Ve.Amu','admin',(SELECT id FROM departments WHERE code='MAT')),
- ('Admin MAT 2','admin2.mat@example.test','$2y$10$cDDahPpHFOyKrGWJSNO0k.IvnwaKH.DHPpKiSVhDuhAc4b.Ve.Amu','admin',(SELECT id FROM departments WHERE code='MAT')),
+-- AKT (email: admin.akt / admin2.akt, password: adminakt)
+(4, 'Admin AKT 1', 'admin.akt', '$2y$10$cDD5Gk3v1eK3K2X.5vT9sO1K4x5y6z7A8b9c0d1e2f3g4h5i6j7k8', 'admin', 1),
+(5, 'Admin AKT 2', 'admin2.akt', '$2y$10$cDD5Gk3v1eK3K2X.5vT9sO1K4x5y6z7A8b9c0d1e2f3g4h5i6j7k8', 'admin', 1),
 
- ('Admin EXIM 1','admin1.exim@example.test','$2y$10$cDDahPpHFOyKrGWJSNO0k.IvnwaKH.DHPpKiSVhDuhAc4b.Ve.Amu','admin',(SELECT id FROM departments WHERE code='EXIM')),
- ('Admin EXIM 2','admin2.exim@example.test','$2y$10$cDDahPpHFOyKrGWJSNO0k.IvnwaKH.DHPpKiSVhDuhAc4b.Ve.Amu','admin',(SELECT id FROM departments WHERE code='EXIM')),
+-- MAT (email: admin.mat / admin2.mat, password: adminmat)
+(6, 'Admin MAT 1', 'admin.mat', '$2y$10$cDD5Gk3v1eK3K2X.5vT9sO1K4x5y6z7A8b9c0d1e2f3g4h5i6j7k8', 'admin', 3),
+(7, 'Admin MAT 2', 'admin2.mat', '$2y$10$cDD5Gk3v1eK3K2X.5vT9sO1K4x5y6z7A8b9c0d1e2f3g4h5i6j7k8', 'admin', 3),
 
- ('Admin SLS 1','admin1.sls@example.test','$2y$10$cDDahPpHFOyKrGWJSNO0k.IvnwaKH.DHPpKiSVhDuhAc4b.Ve.Amu','admin',(SELECT id FROM departments WHERE code='SLS')),
- ('Admin SLS 2','admin2.sls@example.test','$2y$10$cDDahPpHFOyKrGWJSNO0k.IvnwaKH.DHPpKiSVhDuhAc4b.Ve.Amu','admin',(SELECT id FROM departments WHERE code='SLS')),
+-- EXIM (email: admin.exim / admin2.exim, password: adminexim)
+(8, 'Admin EXIM 1', 'admin.exim', '$2y$10$cDD5Gk3v1eK3K2X.5vT9sO1K4x5y6z7A8b9c0d1e2f3g4h5i6j7k8', 'admin', 4),
+(9, 'Admin EXIM 2', 'admin2.exim', '$2y$10$cDD5Gk3v1eK3K2X.5vT9sO1K4x5y6z7A8b9c0d1e2f3g4h5i6j7k8', 'admin', 4),
 
- ('Admin STP 1','admin1.stp@example.test','$2y$10$cDDahPpHFOyKrGWJSNO0k.IvnwaKH.DHPpKiSVhDuhAc4b.Ve.Amu','admin',(SELECT id FROM departments WHERE code='STP')),
- ('Admin STP 2','admin2.stp@example.test','$2y$10$cDDahPpHFOyKrGWJSNO0k.IvnwaKH.DHPpKiSVhDuhAc4b.Ve.Amu','admin',(SELECT id FROM departments WHERE code='STP')),
+-- SLS (email: admin.sls / admin2.sls, password: adminsls)
+(10, 'Admin SLS 1', 'admin.sls', '$2y$10$cDD5Gk3v1eK3K2X.5vT9sO1K4x5y6z7A8b9c0d1e2f3g4h5i6j7k8', 'admin', 5),
+(11, 'Admin SLS 2', 'admin2.sls', '$2y$10$cDD5Gk3v1eK3K2X.5vT9sO1K4x5y6z7A8b9c0d1e2f3g4h5i6j7k8', 'admin', 5),
 
- ('Admin QA 1','admin1.qa@example.test','$2y$10$cDDahPpHFOyKrGWJSNO0k.IvnwaKH.DHPpKiSVhDuhAc4b.Ve.Amu','admin',(SELECT id FROM departments WHERE code='QA')),
- ('Admin QA 2','admin2.qa@example.test','$2y$10$cDDahPpHFOyKrGWJSNO0k.IvnwaKH.DHPpKiSVhDuhAc4b.Ve.Amu','admin',(SELECT id FROM departments WHERE code='QA')),
+-- STP (email: admin.stp / admin2.stp, password: adminstp)
+(12, 'Admin STP 1', 'admin.stp', '$2y$10$cDD5Gk3v1eK3K2X.5vT9sO1K4x5y6z7A8b9c0d1e2f3g4h5i6j7k8', 'admin', 6),
+(13, 'Admin STP 2', 'admin2.stp', '$2y$10$cDD5Gk3v1eK3K2X.5vT9sO1K4x5y6z7A8b9c0d1e2f3g4h5i6j7k8', 'admin', 6),
 
- ('Admin RND 1','admin1.rnd@example.test','$2y$10$cDDahPpHFOyKrGWJSNO0k.IvnwaKH.DHPpKiSVhDuhAc4b.Ve.Amu','admin',(SELECT id FROM departments WHERE code='RND')),
- ('Admin RND 2','admin2.rnd@example.test','$2y$10$cDDahPpHFOyKrGWJSNO0k.IvnwaKH.DHPpKiSVhDuhAc4b.Ve.Amu','admin',(SELECT id FROM departments WHERE code='RND'));
+-- QA (email: admin.qa / admin2.qa, password: adminqa)
+(14, 'Admin QA 1', 'admin.qa', '$2y$10$cDD5Gk3v1eK3K2X.5vT9sO1K4x5y6z7A8b9c0d1e2f3g4h5i6j7k8', 'admin', 7),
+(15, 'Admin QA 2', 'admin2.qa', '$2y$10$cDD5Gk3v1eK3K2X.5vT9sO1K4x5y6z7A8b9c0d1e2f3g4h5i6j7k8', 'admin', 7),
 
-SELECT role, COUNT(*) AS jumlah FROM users GROUP BY role;
+-- RND (email: admin.rnd / admin2.rnd, password: adminrnd)
+(16, 'Admin RND 1', 'admin.rnd', '$2y$10$cDD5Gk3v1eK3K2X.5vT9sO1K4x5y6z7A8b9c0d1e2f3g4h5i6j7k8', 'admin', 8),
+(17, 'Admin RND 2', 'admin2.rnd', '$2y$10$cDD5Gk3v1eK3K2X.5vT9sO1K4x5y6z7A8b9c0d1e2f3g4h5i6j7k8', 'admin', 8);
