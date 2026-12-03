@@ -675,10 +675,13 @@ function validate_user_input($id = null)
     $dept = post('department_id', '');
 
     if ($name === '' || strlen($name) > 100) { $errors[] = 'Nama wajib diisi (maks. 100 karakter).'; }
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) { $errors[] = 'Email tidak valid.'; }
+    $validIdentity = strpos($email, '@') !== false
+        ? (bool) filter_var($email, FILTER_VALIDATE_EMAIL)
+        : (bool) preg_match('/^[a-zA-Z0-9._-]{2,100}$/', $email);
+    if ($email === '' || strlen($email) > 190 || !$validIdentity) { $errors[] = 'Username atau email tidak valid.'; }
     else {
         $dup = DB::one('SELECT id FROM users WHERE email = ?', [$email]);
-        if ($dup && ($id === null || (int) $dup['id'] !== (int) $id)) { $errors[] = 'Email sudah dipakai.'; }
+        if ($dup && ($id === null || (int) $dup['id'] !== (int) $id)) { $errors[] = 'Username atau email sudah dipakai.'; }
     }
     if (!in_array($role, ['admin', 'dev'], true)) { $errors[] = 'Peran tidak valid.'; }
     if ($role === 'admin' && $dept === '') { $errors[] = 'Departemen wajib untuk admin.'; }

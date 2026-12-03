@@ -2,6 +2,13 @@
 $roleOptions = ['admin' => 'Admin dept', 'dev' => 'Developer (pantau)'];
 $o = isset($GLOBALS['__old']) && is_array($GLOBALS['__old']) ? $GLOBALS['__old'] : [];
 $reopenCreate = empty($o['id']) && (isset($o['name']) || isset($o['email']));
+$reopenManage = !empty($o['id']) ? [
+    'id' => (string) $o['id'],
+    'name' => isset($o['name']) ? (string) $o['name'] : '',
+    'email' => isset($o['email']) ? (string) $o['email'] : '',
+    'role' => isset($o['role']) ? (string) $o['role'] : 'admin',
+    'dept' => isset($o['department_id']) ? (string) $o['department_id'] : '',
+] : null;
 ?>
 <div class="page-h">
     <div><h1>Pengguna</h1><p class="sub">Kelola akun admin departemen dan developer pemantau.</p></div>
@@ -13,7 +20,7 @@ $reopenCreate = empty($o['id']) && (isset($o['name']) || isset($o['email']));
 <section class="card flush">
     <div class="card-h"><h2>Daftar pengguna</h2><span class="mut small"><?= (int) $totalUsers ?> akun</span></div>
     <div class="card-b"><div class="tw"><table>
-        <thead><tr><th>Nama</th><th>Email</th><th>Peran</th><th>Dept</th><th>Aksi</th></tr></thead>
+        <thead><tr><th>Nama</th><th>Username / Email</th><th>Peran</th><th>Dept</th><th>Aksi</th></tr></thead>
         <tbody>
         <?php foreach ($users as $x): $uid = (int) $x['id']; ?>
             <tr>
@@ -46,8 +53,8 @@ $reopenCreate = empty($o['id']) && (isset($o['name']) || isset($o['email']));
     <form method="POST" action="<?= e(url('users/store')) ?>">
         <div class="modal-b stack">
             <?= csrf_field() ?>
-            <div><label for="create-name">Nama</label><input id="create-name" name="name" value="<?= e(old('name')) ?>" required autofocus></div>
-            <div><label for="create-email">Email</label><input id="create-email" type="email" name="email" value="<?= e(old('email')) ?>" required></div>
+            <div><label for="create-name">Nama</label><input id="create-name" name="name" maxlength="100" value="<?= e(old('name')) ?>" required autofocus></div>
+            <div><label for="create-email">Username / Email</label><input id="create-email" type="text" name="email" maxlength="190" value="<?= e(old('email')) ?>" required autocomplete="off"></div>
             <div><label for="create-password">Password (min. 8 karakter)</label><input id="create-password" type="password" name="password" required autocomplete="new-password"></div>
             <div><label for="create-role">Peran</label>
                 <select id="create-role" name="role">
@@ -74,8 +81,8 @@ $reopenCreate = empty($o['id']) && (isset($o['name']) || isset($o['email']));
     <div class="modal-b stack">
         <form method="POST" action="<?= e(url('users/update')) ?>" class="stack">
             <?= csrf_field() ?><input type="hidden" name="id" id="manage-id-edit" value="">
-            <div><label for="manage-name">Nama</label><input id="manage-name" name="name" required></div>
-            <div><label for="manage-email">Email</label><input id="manage-email" type="email" name="email" required></div>
+            <div><label for="manage-name">Nama</label><input id="manage-name" name="name" maxlength="100" required></div>
+            <div><label for="manage-email">Username / Email</label><input id="manage-email" type="text" name="email" maxlength="190" required autocomplete="off"></div>
             <div><label for="manage-role">Peran</label>
                 <select id="manage-role" name="role">
                     <?php foreach ($roleOptions as $k => $lab): ?>
@@ -120,25 +127,43 @@ $reopenCreate = empty($o['id']) && (isset($o['name']) || isset($o['email']));
         var roleSel = document.getElementById('manage-role');
         var deptSel = document.getElementById('manage-dept');
         var passInp = document.getElementById('manage-password');
+        var createRole = document.getElementById('create-role');
+        var createDept = document.getElementById('create-dept');
 
-        document.addEventListener('click', function (e) {
-            var btn = e.target.closest('.js-user-manage');
-            if (!btn) { return; }
-            var d = btn.dataset;
+        function syncDept(roleEl, deptEl) {
+            var isDev = roleEl.value === 'dev';
+            if (isDev) { deptEl.value = ''; }
+            deptEl.disabled = isDev;
+            deptEl.required = !isDev;
+        }
+        createRole.addEventListener('change', function () { syncDept(createRole, createDept); });
+        roleSel.addEventListener('change', function () { syncDept(roleSel, deptSel); });
+        syncDept(createRole, createDept);
+
+        function openManageModal(d) {
             idEdit.value = d.id || '';
             idPass.value = d.id || '';
             nameInp.value = d.name || '';
             emailInp.value = d.email || '';
             roleSel.value = d.role || 'admin';
             deptSel.value = d.dept || '';
+            syncDept(roleSel, deptSel);
             passInp.value = '';
             manageTitle.textContent = 'Kelola: ' + (d.name || 'Pengguna');
             manageDlg.showModal();
             nameInp.focus();
+        }
+
+        document.addEventListener('click', function (e) {
+            var btn = e.target.closest('.js-user-manage');
+            if (!btn) { return; }
+            openManageModal(btn.dataset);
         });
 
         <?php if ($reopenCreate): ?>
         document.getElementById('modal-user-create').showModal();
+        <?php elseif ($reopenManage): ?>
+        openManageModal(<?= json_encode($reopenManage) ?>);
         <?php endif; ?>
     })();
 </script>
