@@ -24,11 +24,11 @@ $backUrl = $d ? url('documents/show', ['id' => $d['id']]) : url('documents');
     </div>
 </div>
 
-<form method="POST" action="<?= e($action) ?>"
-      data-confirm-title="<?= $d ? 'Simpan perubahan dokumen?' : 'Buat draft dokumen?' ?>"
-      data-confirm-message="<?= $d ? 'Perubahan pada dokumen akan disimpan.' : 'Dokumen baru akan dibuat sebagai draft. Nomor akan dibuat setelah diterbitkan.' ?>"
-      data-confirm-ok="<?= $d ? 'Ya, simpan perubahan' : 'Ya, simpan draft' ?>"
-      data-confirm-tone="primary">
+<form method="POST" action="<?= e($action) ?>"<?php if ($d && !empty($d['number'])): ?>
+      data-confirm-title="Simpan perubahan dokumen?"
+      data-confirm-message="Dokumen sudah bernomor. Perubahan akan disimpan dan tercatat di log."
+      data-confirm-ok="Ya, simpan perubahan"
+      data-confirm-tone="primary"<?php endif; ?>>
     <?= csrf_field() ?>
     <?php if ($d): ?><input type="hidden" name="id" value="<?= (int) $d['id'] ?>"><?php endif; ?>
 
@@ -47,20 +47,23 @@ $backUrl = $d ? url('documents/show', ['id' => $d['id']]) : url('documents');
                                     <option value="PO"<?= sel($type === 'PO') ?>>PO</option>
                                     <option value="PRP"<?= sel($type === 'PRP') ?>>Proposal</option>
                                 </select>
+                                <div class="hint" id="type-hint"></div>
                             <?php endif; ?>
                         </div>
                         <div>
-                            <label for="related_department_id">Dept terkait</label>
+                            <label for="related_department_id">Departemen terkait <span class="opt">(opsional)</span></label>
                             <?php if ($d && !empty($d['number'])): ?>
                                 <input id="related_department_id" value="<?= e(!empty($d['rel_code']) ? $d['rel_code'] . ' - ' . $d['rel_name'] : '- (dept sendiri)') ?>" disabled>
                                 <div class="hint">Terkunci karena nomor dokumen sudah terbit.</div>
                             <?php else: ?>
                                 <select id="related_department_id" name="related_department_id">
-                                    <option value="">- (dept sendiri)</option>
+                                    <option value="">Tidak ada (hanya departemen saya)</option>
                                     <?php foreach ($departments as $dp): ?>
                                         <option value="<?= (int) $dp['id'] ?>"<?= sel((string) $val('related_department_id') === (string) $dp['id']) ?>><?= e($dp['code']) ?> - <?= e($dp['name']) ?></option>
                                     <?php endforeach; ?>
                                 </select>
+                                <?= ferr_msg('related_department_id') ?>
+                                <div class="hint">Isi jika dokumen ini juga melibatkan departemen lain.</div>
                             <?php endif; ?>
                         </div>
                         <div>
@@ -75,13 +78,20 @@ $backUrl = $d ? url('documents/show', ['id' => $d['id']]) : url('documents');
 
                     <div class="g po-only">
                         <div>
-                            <label for="vendor">Vendor</label>
-                            <input id="vendor" name="vendor" value="<?= e($val('vendor')) ?>">
+                            <label for="vendor">Vendor <span class="req" aria-hidden="true">*</span><span class="sr">(wajib)</span></label>
+                            <input id="vendor" name="vendor" value="<?= e($val('vendor')) ?>" list="vendor-list" autocomplete="off"<?= ferr_attr('vendor') ?>>
+                            <datalist id="vendor-list">
+                                <?php foreach ($vendors as $v): ?><option value="<?= e($v['vendor']) ?>"></option><?php endforeach; ?>
+                            </datalist>
+                            <div class="hint">Ketik atau pilih vendor yang pernah dipakai; alamat terisi otomatis.</div>
+                            <?= ferr_msg('vendor') ?>
                             <label for="vendor_address" style="margin-top:.6rem">Alamat vendor</label>
-                            <textarea id="vendor_address" name="vendor_address" rows="3" maxlength="500" placeholder="Alamat lengkap vendor (tampil di bawah nama vendor pada PO)"><?= e($val('vendor_address')) ?></textarea>
+                            <textarea id="vendor_address" name="vendor_address" rows="3" maxlength="500" placeholder="Alamat lengkap vendor (tampil di bawah nama vendor pada PO)"<?= ferr_attr('vendor_address') ?>><?= e($val('vendor_address')) ?></textarea>
+                            <?= ferr_msg('vendor_address') ?>
+                            <div class="hint" id="vendor-note" hidden>Alamat diisi otomatis dari PO sebelumnya. Ubah jika alamat vendor berubah; PO berikutnya akan memakai alamat terbaru.</div>
                         </div>
                         <div>
-                            <label for="pay_type">Tipe bayar (keterangan)</label>
+                            <label for="pay_type">Cara pembayaran <span class="opt">(opsional)</span></label>
                             <select id="pay_type" name="pay_type">
                                 <option value="">-</option>
                                 <option value="cash"<?= sel($val('pay_type') === 'cash') ?>>Cash</option>
@@ -89,9 +99,9 @@ $backUrl = $d ? url('documents/show', ['id' => $d['id']]) : url('documents');
                             </select>
                         </div>
                         <div>
-                            <label for="ref_document_id">Rujukan proposal (opsional)</label>
+                            <label for="ref_document_id">Rujukan proposal <span class="opt">(opsional)</span></label>
                             <select id="ref_document_id" name="ref_document_id">
-                                <option value="">Tanpa proposal (pembelian langsung)</option>
+                                <option value="">Tanpa proposal (beli langsung)</option>
                                 <?php foreach ($proposals as $p): ?>
                                     <option value="<?= (int) $p['id'] ?>"<?= sel((string) $val('ref_document_id') === (string) $p['id']) ?>><?= e($p['number']) ?> - <?= e($p['subject']) ?></option>
                                 <?php endforeach; ?>
@@ -100,7 +110,7 @@ $backUrl = $d ? url('documents/show', ['id' => $d['id']]) : url('documents');
                     </div>
 
                     <div class="g prp-only">
-                        <div><label for="subject">Subjek</label><input id="subject" name="subject" value="<?= e($val('subject')) ?>"></div>
+                        <div><label for="subject">Subjek <span class="req" aria-hidden="true">*</span><span class="sr">(wajib)</span></label><input id="subject" name="subject" value="<?= e($val('subject')) ?>"<?= ferr_attr('subject') ?>><?= ferr_msg('subject') ?></div>
                     </div>
                 </div>
             </section>
@@ -123,17 +133,19 @@ $backUrl = $d ? url('documents/show', ['id' => $d['id']]) : url('documents');
                     <button type="button" class="btn sm" onclick="addItem()"><?= icon('plus') ?> Tambah barang</button>
                     <div style="margin-top:1rem;max-width:18rem">
                         <label for="discount">Diskon (Rp)</label>
-                        <input id="discount" name="discount" type="number" step="any" min="0" value="<?= e(num($val('discount', 0))) ?>" aria-label="Diskon">
+                        <input id="discount" name="discount" type="number" step="any" min="0" value="<?= e(num($val('discount', 0))) ?>" aria-label="Diskon"<?= ferr_attr('discount') ?>>
+                        <?= ferr_msg('discount') ?>
                         <div class="hint">Dikurangkan dari subtotal. Kosongkan atau isi 0 kalau tidak ada.</div>
                     </div>
                 </div>
             </section>
 
             <section class="card prp-only">
-                <div class="card-h"><h2>Barang proposal</h2></div>
+                <div class="card-h"><h2>Barang proposal <span class="req" aria-hidden="true">*</span></h2></div>
                 <div class="card-b">
                     <p class="hint" style="margin:0 0 .6rem">Tulis bebas sepanjang yang dibutuhkan: teks, tabel, daftar, dan gambar (tempel, seret, atau tombol gambar). Gambar otomatis dikecilkan.</p>
                     <textarea id="body" name="body" rows="14"><?= e($val('body', $bodyHtml)) ?></textarea>
+                    <?= ferr_msg('body') ?>
                 </div>
             </section>
 
@@ -155,7 +167,7 @@ $backUrl = $d ? url('documents/show', ['id' => $d['id']]) : url('documents');
                 <div class="card-h"><h2>Ringkasan</h2></div>
                 <div class="card-b stack">
                     <div class="po-only"><span class="mut small">Total setelah diskon</span><div class="total" id="total">Rp 0</div></div>
-                    <p class="hint" style="margin:0">Simpan dulu sebagai draft. Setelah itu klik Terbitkan di halaman detail supaya nomor terbit.</p>
+                    <p class="hint" style="margin:0"><span class="req" aria-hidden="true">*</span> wajib diisi. Simpan dulu sebagai draft; nomor baru dibuat saat Anda klik <b>Terbitkan</b> di halaman detail.</p>
                     <div class="form-actions">
                         <button type="submit" class="btn p"><?= $d && $d['number'] ? 'Simpan perubahan' : 'Simpan draft' ?></button>
                         <a class="btn" href="<?= e($backUrl) ?>">Batal</a>
@@ -193,9 +205,33 @@ $backUrl = $d ? url('documents/show', ['id' => $d['id']]) : url('documents');
         n++;
         recalc();
     }
+    /* ---- Vendor tersimpan: isi otomatis alamat dari PO sebelumnya ---- */
+    var savedVendors = <?= json_encode(array_map(function ($v) { return ['n' => $v['vendor'], 'a' => (string) $v['vendor_address']]; }, $vendors), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
+    (function () {
+        var vi = document.getElementById('vendor'), ai = document.getElementById('vendor_address'), note = document.getElementById('vendor-note');
+        if (!vi || !ai) { return; }
+        var map = {};
+        savedVendors.forEach(function (v) { map[v.n.trim().toLowerCase()] = v; });
+        var auto = false;
+        function sync(canon) {
+            var m = map[vi.value.trim().toLowerCase()];
+            if (m) {
+                if (canon) { vi.value = m.n; }
+                if (m.a && (ai.value.trim() === '' || auto)) { ai.value = m.a; auto = true; note.hidden = false; }
+            } else if (auto) {
+                ai.value = ''; auto = false; note.hidden = true;
+            }
+        }
+        vi.addEventListener('input', function () { sync(false); });
+        vi.addEventListener('change', function () { sync(true); });
+        ai.addEventListener('input', function () { auto = false; note.hidden = true; });
+    })();
+
     function toggleType() {
         var el = document.getElementById('type');
         var t = el ? el.value : <?= json_encode($type) ?>;
+        var th = document.getElementById('type-hint');
+        if (th) { th.textContent = t === 'PO' ? 'PO (Purchase Order): pesanan pembelian ke vendor, lengkap dengan daftar barang dan harga.' : 'Proposal: pengajuan atau permintaan sebelum membeli. Bisa dijadikan rujukan saat membuat PO.'; }
         document.querySelectorAll('.po-only').forEach(function (e) { e.style.display = t === 'PO' ? '' : 'none'; });
         document.querySelectorAll('.prp-only').forEach(function (e) { e.style.display = t === 'PRP' ? '' : 'none'; });
         if (t === 'PRP') { ensureEditor(); }
