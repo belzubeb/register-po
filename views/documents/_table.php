@@ -12,6 +12,8 @@
             <td><span class="t t-<?= e($d['status']) ?>"><?= e(Document::statusLabel($d['status'])) ?></span></td>
         </tr>
     <?php endforeach; ?>
-    <?php if (!$docs): ?><tr><td colspan="6" class="empty"><?= icon('file') ?>Belum ada dokumen di sini.</td></tr><?php endif; ?>
+    <?php if (!$docs): ?><tr><td colspan="6" class="empty"><?= icon('file') ?>Belum ada dokumen di sini.
+        <?php if (Policy::create(Auth::user())): ?><div class="empty-cta"><a class="btn p" href="<?= e(url('documents/create')) ?>"><?= icon('plus') ?> Buat dokumen pertama</a> <a class="btn" href="<?= e(url('panduan')) ?>"><?= icon('book') ?> Baca panduan</a></div><?php endif; ?>
+    </td></tr><?php endif; ?>
     </tbody>
 </table></div>
