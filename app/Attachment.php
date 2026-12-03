@@ -183,6 +183,10 @@ class Attachment
 
         try {
             $id = DB::tx(function () use ($doc, $original, $stored, $mime, $size, $sha, $user) {
+                DB::one('SELECT id FROM documents WHERE id = ? FOR UPDATE', [$doc['id']]);
+                if (Document::attachmentCount($doc['id']) >= self::maxCount()) {
+                    throw new RuntimeException('Jumlah bukti sudah mencapai batas ' . self::maxCount() . ' berkas.');
+                }
                 $id = DB::insert(
                     'INSERT INTO document_attachments (document_id, original_name, stored_name, mime, size, sha256, uploaded_by, uploaded_at)
                      VALUES (?,?,?,?,?,?,?,?)',
