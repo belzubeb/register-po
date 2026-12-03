@@ -41,7 +41,7 @@ $ago = function ($ts) { return $ts ? fmt_dt($ts) : 'Belum ada aktivitas'; };
                         <p class="mut" style="margin:0">Belum ada aktivitas.</p>
                     <?php endif; ?>
                 </div>
-                <div class="dfoot"><a href="<?= e(url('activity', ['dept' => $dp['id']])) ?>">Lihat semua aktivitas &rarr;</a></div>
+                <div class="dfoot"><a class="btn sm" href="<?= e(url('activity', ['dept' => $dp['id']])) ?>"><?= icon('activity') ?> Lihat semua aktivitas &rarr;</a></div>
             </section>
         <?php endforeach; ?>
     </div>
