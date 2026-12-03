@@ -21,7 +21,7 @@ $G = [
     'cannot' => [
         'Melihat atau mengubah dokumen milik departemen lain',
         'Menghapus dokumen yang telah memiliki nomor',
-        'Mengubah dokumen yang berstatus Terbit atau Closed tanpa melalui revisi',
+        'Mengubah dokumen yang berstatus Terbit atau Selesai tanpa melalui revisi',
     ],
     'steps' => [
         ['Membuat dokumen', 'Pilih **Dokumen baru** pada menu di sebelah kiri, kemudian pilih jenis **PO** atau **Proposal**. Lengkapi prioritas dan departemen terkait apabila diperlukan.', 'Dokumen baru selalu berstatus draft dan belum memiliki nomor.'],
@@ -31,12 +31,12 @@ $G = [
         ['Menerbitkan dokumen', 'Buka halaman detail dokumen, lalu pilih **Terbitkan**. Sistem membuat nomor secara otomatis dengan format `urut/tgl/bln/DEPT[-DEPT_TERKAIT]/tahun`. Status berubah menjadi **Terbit** dan PDF dapat diunduh.', 'Penomoran dilakukan per departemen, per jenis dokumen, dan diulang setiap tahun.'],
         ['Mengunduh PDF dan menandatangani', 'Pilih **Download PDF**. Dokumen berkop surat dengan ukuran A4 potret. Kolom nama dan tanda tangan sengaja dikosongkan untuk diisi setelah dokumen dicetak.', 'Apabila berkas PDF tidak terunduh, sistem menampilkan halaman siap cetak. Pilih Simpan sebagai PDF pada pengaturan pencetakan.'],
         ['Mengunggah bukti tanda tangan', 'Setelah dokumen ditandatangani, unggah hasil pindai atau foto melalui panel **Bukti tanda tangan**. Lebih dari satu berkas diperbolehkan.', 'Ukuran maksimal 10 MB per berkas dan maksimal 10 berkas per dokumen.'],
-        ['Menutup dokumen', 'Apabila bukti telah lengkap, pilih **Tutup dokumen**. Status berubah menjadi **Closed** dan arsip dinyatakan selesai.', 'Dokumen hanya dapat ditutup apabila minimal satu bukti telah diunggah.'],
-        ['Merevisi atau membuka kembali', 'Apabila terdapat kekeliruan, gunakan **Mulai revisi** (dari status Terbit) atau **Buka kembali** (dari status Closed) dengan menyertakan alasan. Nomor tetap, nomor revisi (Rev.) bertambah satu, kemudian dokumen diterbitkan ulang.', 'Isi dan bukti sebelumnya tetap tersimpan pada riwayat revisi.'],
+        ['Menutup dokumen', 'Apabila bukti telah lengkap, pilih **Tutup dokumen**. Status berubah menjadi **Selesai** dan arsip dinyatakan selesai.', 'Dokumen hanya dapat ditutup apabila minimal satu bukti telah diunggah.'],
+        ['Merevisi atau membuka kembali', 'Apabila terdapat kekeliruan, gunakan **Mulai revisi** (dari status Terbit) atau **Buka kembali** (dari status Selesai) dengan menyertakan alasan. Nomor tetap, nomor revisi (Rev.) bertambah satu, kemudian dokumen diterbitkan ulang.', 'Isi dan bukti sebelumnya tetap tersimpan pada riwayat revisi.'],
         ['Membatalkan dokumen', 'Apabila dokumen tidak digunakan, pilih **Batalkan** dan isi alasan pembatalan. Nomor tetap tercatat dan tidak dapat digunakan kembali, serta PDF tidak dapat diunduh.', 'Hanya draft yang belum bernomor yang dapat dihapus.'],
     ],
     'faq' => [
-        ['Mengapa tombol Download PDF belum aktif?', 'PDF hanya dapat diunduh pada status Terbit atau Closed. Dokumen draft belum memiliki nomor.'],
+        ['Mengapa tombol Download PDF belum aktif?', 'PDF hanya dapat diunduh pada status Terbit atau Selesai. Dokumen draft belum memiliki nomor.'],
         ['Apakah nomor dokumen dibuat secara manual?', 'Tidak. Nomor dibuat otomatis ketika dokumen diterbitkan, dengan urutan per departemen, per jenis dokumen, dan diulang setiap tahun.'],
         ['Apakah nomor yang telah terbit dapat dihapus?', 'Tidak dapat. Nomor yang telah terbit hanya dapat dibatalkan dengan menyertakan alasan, dan nomornya tetap tercatat.'],
         ['Berapa banyak bukti tanda tangan yang dapat diunggah?', 'Maksimal 10 berkas per dokumen, masing-masing maksimal 10 MB. Jenis berkas yang diterima: PDF, gambar, DOC/DOCX, XLS/XLSX, dan ZIP.'],
@@ -98,7 +98,7 @@ $G = [
             <?= $chip('draft') ?><span class="arr">atau</span><?= $chip('terbit') ?>
             <span class="arr">&rarr; Batalkan + alasan &rarr;</span><?= $chip('batal') ?>
         </div>
-        <div class="callout">Pada revisi, <b>nomor tetap</b>, nomor revisi (Rev.) bertambah satu, dan isi sebelumnya disimpan. Dokumen <b>Closed</b> dapat dibuka kembali dengan menyertakan alasan.</div>
+        <div class="callout">Pada revisi, <b>nomor tetap</b>, nomor revisi (Rev.) bertambah satu, dan isi sebelumnya disimpan. Dokumen <b>Selesai</b> dapat dibuka kembali dengan menyertakan alasan.</div>
         <div class="tw"><table>
             <thead><tr><th>Status</th><th>Artinya</th><th>PDF</th><th>Dapat diubah</th></tr></thead>
             <tbody>

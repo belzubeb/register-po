@@ -21,6 +21,8 @@ session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax']);
 session_start();
 $GLOBALS['__old'] = isset($_SESSION['old']) ? $_SESSION['old'] : [];
 unset($_SESSION['old']);
+$GLOBALS['__ferr'] = isset($_SESSION['ferr']) ? $_SESSION['ferr'] : [];
+unset($_SESSION['ferr']);
 
 require ROOT . '/app/DB.php';
 require ROOT . '/app/Auth.php';

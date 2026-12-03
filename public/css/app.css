@@ -4,7 +4,7 @@
   --surface: #fff;
   --ink: #1B2333;
   --ink-2: #475069;
-  --ink-3: #6B7489;
+  --ink-3: #5B647A;
   --line: #DDE2EC;
   --line-2: #EBEEF4;
   --brand: #1F3864;
@@ -1453,3 +1453,16 @@ dialog::backdrop {
   border-top: 1px solid var(--line-2);
   background: #FAFBFD
 }
+
+/* --- Perbaikan UX --- */
+.req { color: var(--bad); font-weight: 700; margin-left: .15rem }
+.opt { font-weight: 400; color: var(--ink-3) }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap }
+.field-err { color: var(--bad); font-size: .82rem; font-weight: 600; margin-top: .3rem }
+input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--bad); background: var(--bad-bg) }
+.flow-hint { margin: -.25rem 0 1.1rem; font-size: .9rem; color: var(--ink-2) }
+.empty-cta { margin-top: 1rem; display: flex; gap: .5rem; justify-content: center; flex-wrap: wrap }
+.pw-wrap { position: relative }
+.pw-wrap input { padding-right: 6rem }
+.pw-toggle { position: absolute; right: .35rem; top: 50%; transform: translateY(-50%); border: 0; background: transparent; color: var(--brand-2); font-weight: 600; font-size: .85rem; cursor: pointer; padding: .4rem .6rem; border-radius: .4rem }
+.pw-toggle:hover { background: var(--brand-soft) }

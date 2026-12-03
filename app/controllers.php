@@ -21,9 +21,27 @@ function load_doc($id)
     return $d;
 }
 function post($k, $default = '') { return isset($_POST[$k]) ? $_POST[$k] : $default; }
+/** Peta pesan error -> id kolom, supaya pesan tampil tepat di bawah kolom yang salah. */
+function field_for_error($msg)
+{
+    $map = [
+        'Dept terkait' => 'related_department_id', 'Subjek wajib' => 'subject', 'Vendor wajib' => 'vendor',
+        'Alamat vendor' => 'vendor_address', 'Tipe bayar' => 'pay_type', 'Diskon' => 'discount',
+        'Proposal rujukan' => 'ref_document_id', 'Isi barang proposal' => 'body',
+    ];
+    foreach ($map as $prefix => $field) {
+        if (strpos($msg, $prefix) === 0) { return $field; }
+    }
+    return null;
+}
 function fail_back($route, $params, $errors)
 {
-    foreach ((array) $errors as $m) { flash_set('errors', $m); }
+    $_SESSION['ferr'] = [];
+    foreach ((array) $errors as $m) {
+        flash_set('errors', $m);
+        $f = field_for_error($m);
+        if ($f !== null) { $_SESSION['ferr'][$f] = $m; }
+    }
     old_keep($_POST);
     redirect($route, $params);
 }
@@ -206,6 +224,23 @@ function documents_index()
     render('documents/list', $view);
 }
 
+/**
+ * Vendor yang pernah dipakai di PO departemen ini, beserta alamat dari PO terbarunya.
+ * Dipakai untuk saran nama vendor + isi otomatis alamat di form. Tanpa tabel baru.
+ */
+function saved_vendors($deptId)
+{
+    return DB::all(
+        "SELECT d.vendor, d.vendor_address
+           FROM documents d
+           JOIN (SELECT vendor, MAX(id) AS mid FROM documents
+                  WHERE type = 'PO' AND department_id = ? AND vendor IS NOT NULL AND vendor <> ''
+                  GROUP BY vendor) m ON m.mid = d.id
+          ORDER BY d.vendor
+          LIMIT 500",
+        [$deptId]
+    );
+}
 function form_data($d)
 {
     $u = Auth::user();
@@ -213,6 +248,7 @@ function form_data($d)
         'd' => $d,
         'departments' => DB::all('SELECT * FROM departments WHERE id <> ? ORDER BY code', [(int) $u['department_id']]),
         'proposals' => DB::all("SELECT id, number, subject FROM documents WHERE type = 'PRP' AND department_id = ? AND number IS NOT NULL AND status <> 'batal' ORDER BY id DESC", [(int) $u['department_id']]),
+        'vendors' => saved_vendors((int) $u['department_id']),
         'items' => $d ? Document::items($d['id']) : [],
         'bodyHtml' => $d ? Document::bodyHtml($d, Document::items($d['id'])) : '',
     ];
