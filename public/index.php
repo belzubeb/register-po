@@ -41,6 +41,14 @@ if (!isset($routes[$key])) { abort(404, 'Halaman tidak ditemukan.'); }
 list($handler, $public) = $routes[$key];
 
 if (!$public && !Auth::check()) { redirect('login'); }
-if ($method === 'POST') { verify_csrf(); }
+if ($method === 'POST') {
+    $limit = ini_bytes(ini_get('post_max_size'));
+    $len = isset($_SERVER['CONTENT_LENGTH']) ? (int) $_SERVER['CONTENT_LENGTH'] : 0;
+    if (empty($_POST) && empty($_FILES) && $limit > 0 && $len > $limit) {
+        flash_set('errors', 'Ukuran total data atau berkas melebihi batas server (' . ini_get('post_max_size') . ').');
+        back('dashboard');
+    }
+    verify_csrf();
+}
 
 $handler();

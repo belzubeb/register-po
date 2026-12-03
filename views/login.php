@@ -5,7 +5,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Masuk - Register PO</title>
-    <link rel="stylesheet" href="<?= e(asset('css/app.css')) ?>">
+    <link rel="stylesheet" href="<?= e(asset_v('css/app.css')) ?>">
     <link rel="icon" type="image/png" href="<?= e(asset('img/favicon.png')) ?>">
     <link rel="manifest" href="<?= e(asset('manifest.webmanifest')) ?>">
     <meta name="theme-color" content="#1F3864">

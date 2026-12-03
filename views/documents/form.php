@@ -51,12 +51,17 @@ $backUrl = $d ? url('documents/show', ['id' => $d['id']]) : url('documents');
                         </div>
                         <div>
                             <label for="related_department_id">Dept terkait</label>
-                            <select id="related_department_id" name="related_department_id">
-                                <option value="">- (dept sendiri)</option>
-                                <?php foreach ($departments as $dp): ?>
-                                    <option value="<?= (int) $dp['id'] ?>"<?= sel((string) $val('related_department_id') === (string) $dp['id']) ?>><?= e($dp['code']) ?> - <?= e($dp['name']) ?></option>
-                                <?php endforeach; ?>
-                            </select>
+                            <?php if ($d && !empty($d['number'])): ?>
+                                <input id="related_department_id" value="<?= e(!empty($d['rel_code']) ? $d['rel_code'] . ' - ' . $d['rel_name'] : '- (dept sendiri)') ?>" disabled>
+                                <div class="hint">Terkunci karena nomor dokumen sudah terbit.</div>
+                            <?php else: ?>
+                                <select id="related_department_id" name="related_department_id">
+                                    <option value="">- (dept sendiri)</option>
+                                    <?php foreach ($departments as $dp): ?>
+                                        <option value="<?= (int) $dp['id'] ?>"<?= sel((string) $val('related_department_id') === (string) $dp['id']) ?>><?= e($dp['code']) ?> - <?= e($dp['name']) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            <?php endif; ?>
                         </div>
                         <div>
                             <label for="priority">Prioritas</label>

@@ -212,7 +212,7 @@ function form_data($d)
     return [
         'd' => $d,
         'departments' => DB::all('SELECT * FROM departments WHERE id <> ? ORDER BY code', [(int) $u['department_id']]),
-        'proposals' => DB::all("SELECT id, number, subject FROM documents WHERE type = 'PRP' AND department_id = ? AND number IS NOT NULL ORDER BY id DESC", [(int) $u['department_id']]),
+        'proposals' => DB::all("SELECT id, number, subject FROM documents WHERE type = 'PRP' AND department_id = ? AND number IS NOT NULL AND status <> 'batal' ORDER BY id DESC", [(int) $u['department_id']]),
         'items' => $d ? Document::items($d['id']) : [],
         'bodyHtml' => $d ? Document::bodyHtml($d, Document::items($d['id'])) : '',
     ];
@@ -237,7 +237,8 @@ function parse_doc_input($type, $deptId)
     $rel = post('related_department_id', '');
     $in['related_department_id'] = null;
     if ($rel !== '') {
-        if (DB::one('SELECT id FROM departments WHERE id = ?', [(int) $rel])) { $in['related_department_id'] = (int) $rel; }
+        if ((int) $rel === (int) $deptId) { $errors[] = 'Dept terkait tidak boleh sama dengan departemen sendiri.'; }
+        elseif (DB::one('SELECT id FROM departments WHERE id = ?', [(int) $rel])) { $in['related_department_id'] = (int) $rel; }
         else { $errors[] = 'Dept terkait tidak valid.'; }
     }
     $prio = post('priority', 'sedang');
@@ -272,7 +273,7 @@ function parse_doc_input($type, $deptId)
     $in['ref_document_id'] = null;
     $ref = post('ref_document_id', '');
     if ($type === 'PO' && $ref !== '') {
-        $ok = DB::one("SELECT id FROM documents WHERE id = ? AND type = 'PRP' AND department_id = ?", [(int) $ref, (int) $deptId]);
+        $ok = DB::one("SELECT id FROM documents WHERE id = ? AND type = 'PRP' AND department_id = ? AND number IS NOT NULL AND status <> 'batal'", [(int) $ref, (int) $deptId]);
         if ($ok) { $in['ref_document_id'] = (int) $ref; } else { $errors[] = 'Proposal rujukan tidak valid.'; }
     }
 
@@ -304,10 +305,13 @@ function parse_doc_input($type, $deptId)
     $raw = ($type === 'PO' && isset($_POST['items']) && is_array($_POST['items'])) ? $_POST['items'] : [];
     foreach ($raw as $it) {
         $name = isset($it['name']) ? trim((string) $it['name']) : '';
-        if ($name === '') { continue; }
         $qty = isset($it['qty']) ? $it['qty'] : '';
         $price = isset($it['price']) ? $it['price'] : '';
         $unit = isset($it['unit']) ? trim((string) $it['unit']) : '';
+        if ($name === '') {
+            if (is_numeric($price) && (float) $price > 0) { $errors[] = 'Nama barang wajib diisi untuk setiap baris yang memiliki harga.'; }
+            continue;
+        }
         if (!is_numeric($qty) || $qty < 0 || !is_numeric($price) || $price < 0) { $errors[] = 'Qty dan harga harus angka dan tidak boleh negatif.'; continue; }
         if ($unit === '' || strlen($unit) > 20 || strlen($name) > 255) { $errors[] = 'Satuan wajib diisi (maks. 20 karakter), nama barang maks. 255.'; continue; }
         $items[] = ['name' => $name, 'qty' => (float) $qty, 'unit' => $unit, 'price' => (float) $price];
@@ -355,10 +359,11 @@ function documents_update()
     $u = Auth::user();
     list($in, $errors, $items) = parse_doc_input($d['type'], $d['department_id']);
     if ($errors) { fail_back('documents/edit', ['id' => $d['id']], $errors); }
+    $relDeptId = !empty($d['number']) ? $d['related_department_id'] : $in['related_department_id'];
 
-    DB::tx(function () use ($d, $u, $in, $items) {
+    DB::tx(function () use ($d, $u, $in, $items, $relDeptId) {
         DB::run('UPDATE documents SET related_department_id = ?, priority = ?, subject = ?, vendor = ?, vendor_address = ?, pay_type = ?, discount = ?, ref_document_id = ?, w5 = ?, body = ?, updated_at = ? WHERE id = ?',
-            [$in['related_department_id'], $in['priority'], $in['subject'], $in['vendor'], $in['vendor_address'], $in['pay_type'], $in['discount'], $in['ref_document_id'], $in['w5'], $in['body'], now_sql(), $d['id']]);
+            [$relDeptId, $in['priority'], $in['subject'], $in['vendor'], $in['vendor_address'], $in['pay_type'], $in['discount'], $in['ref_document_id'], $in['w5'], $in['body'], now_sql(), $d['id']]);
         DB::run('DELETE FROM document_items WHERE document_id = ?', [$d['id']]);
         insert_items($d['id'], $items);
         Document::log($d['id'], $u['id'], 'Diubah');
@@ -404,10 +409,11 @@ function documents_show()
             'tutup'     => Policy::tutup($u, $d),
             'revisi'    => Policy::revisi($u, $d),
             'reopen'    => Policy::bukaKembali($u, $d),
-            'upload'    => Policy::uploadBukti($u, $d),
-            'hapusBukti'=> Policy::hapusBukti($u, $d),
-            'download'  => Policy::download($u, $d),
-            'prices'    => Policy::seePrices($u, $d),
+            'upload'        => Policy::uploadBukti($u, $d),
+            'hapusBukti'    => Policy::hapusBukti($u, $d),
+            'download'      => Policy::download($u, $d),
+            'downloadBukti' => Policy::downloadBukti($u, $d),
+            'prices'        => Policy::seePrices($u, $d),
         ],
     ]);
 }
@@ -540,6 +546,7 @@ function documents_bukti_download()
     $att = Attachment::find(isset($_GET['id']) ? $_GET['id'] : 0);
     if (!$att) { abort(404, 'Berkas bukti tidak ditemukan.'); }
     $d = load_doc($att['document_id']);
+    authorize('downloadBukti', $d);
     $path = Attachment::path($att);
     if ($path === null) { abort(404, 'Berkas bukti tidak ditemukan di server.'); }
 
@@ -675,10 +682,13 @@ function validate_user_input($id = null)
     $dept = post('department_id', '');
 
     if ($name === '' || strlen($name) > 100) { $errors[] = 'Nama wajib diisi (maks. 100 karakter).'; }
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) { $errors[] = 'Email tidak valid.'; }
+    $validIdentity = strpos($email, '@') !== false
+        ? (bool) filter_var($email, FILTER_VALIDATE_EMAIL)
+        : (bool) preg_match('/^[a-zA-Z0-9._-]{2,100}$/', $email);
+    if ($email === '' || strlen($email) > 190 || !$validIdentity) { $errors[] = 'Username atau email tidak valid.'; }
     else {
         $dup = DB::one('SELECT id FROM users WHERE email = ?', [$email]);
-        if ($dup && ($id === null || (int) $dup['id'] !== (int) $id)) { $errors[] = 'Email sudah dipakai.'; }
+        if ($dup && ($id === null || (int) $dup['id'] !== (int) $id)) { $errors[] = 'Username atau email sudah dipakai.'; }
     }
     if (!in_array($role, ['admin', 'dev'], true)) { $errors[] = 'Peran tidak valid.'; }
     if ($role === 'admin' && $dept === '') { $errors[] = 'Departemen wajib untuk admin.'; }

@@ -7,6 +7,12 @@ function base_path() {
 }
 function url($r, $params = []) { return base_path() . '/index.php?' . http_build_query(array_merge(['r' => $r], $params)); }
 function asset($p) { return base_path() . '/' . ltrim($p, '/'); }
+function asset_v($p) {
+    $clean = ltrim($p, '/');
+    $full = ROOT . '/public/' . $clean;
+    $v = is_file($full) ? filemtime($full) : false;
+    return asset($clean) . ($v ? '?v=' . $v : '');
+}
 function redirect($r, $params = []) { header('Location: ' . url($r, $params)); exit; }
 function back($fallback = 'dashboard') {
     $ref = isset($_SERVER['HTTP_REFERER']) ? $_SERVER['HTTP_REFERER'] : '';
@@ -67,3 +73,14 @@ function icon($name) { return '<svg class="ic"><use href="#i-' . e($name) . '"/>
 
 function sel($cond) { return $cond ? ' selected' : ''; }
 function chk($cond) { return $cond ? ' checked' : ''; }
+
+function ini_bytes($val) {
+    $val = trim((string) $val);
+    if ($val === '' || $val === '-1') { return 0; }
+    $last = strtolower(substr($val, -1));
+    $num = (int) $val;
+    if ($last === 'g') { return $num * 1024 * 1024 * 1024; }
+    if ($last === 'm') { return $num * 1024 * 1024; }
+    if ($last === 'k') { return $num * 1024; }
+    return $num;
+}
