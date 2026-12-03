@@ -27,10 +27,25 @@
     </div>
     <div class="field">
         <label for="password">Password</label>
-        <input id="password" type="password" name="password" required autocomplete="current-password">
+        <div class="pw-wrap">
+            <input id="password" type="password" name="password" required autocomplete="current-password">
+            <button type="button" class="pw-toggle" id="pw-toggle" aria-controls="password" aria-pressed="false">Lihat</button>
+        </div>
     </div>
     <div class="field"><button type="submit" class="btn p block">Masuk</button></div>
+    <p class="mut small" style="margin:1rem 0 0;text-align:center">Lupa password atau belum punya akun? Hubungi Developer.</p>
 </form>
+<script>
+    (function () {
+        var b = document.getElementById('pw-toggle'), i = document.getElementById('password');
+        b.addEventListener('click', function () {
+            var show = i.type === 'password';
+            i.type = show ? 'text' : 'password';
+            b.textContent = show ? 'Sembunyikan' : 'Lihat';
+            b.setAttribute('aria-pressed', show);
+        });
+    })();
+</script>
 <script>
     if ('serviceWorker' in navigator) {
         window.addEventListener('load', function () { navigator.serviceWorker.register(<?= json_encode(asset('sw.js')) ?>).catch(function () {}); });
