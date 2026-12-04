@@ -528,9 +528,14 @@ function documents_download()
     $data = ['d' => $d, 'items' => $items, 'w5' => Document::w5($d), 'bodyHtml' => Document::bodyHtml($d, $items)];
     $name = str_replace('/', '-', $d['number']) . '-rev' . $d['revision'] . '.pdf';
 
-    if (class_exists('Dompdf\Dompdf')) {
+    if (class_exists('Dompdf\\Dompdf')) {
         $html = view_string('pdf', $data + ['print' => false]);
-        $pdf = new Dompdf\Dompdf(['defaultFont' => 'DejaVu Sans', 'isHtml5ParserEnabled' => true]);
+        $pdf = new Dompdf\Dompdf([
+            'defaultFont' => 'DejaVu Sans',
+            'isHtml5ParserEnabled' => true,
+            'isRemoteEnabled' => true,
+            'chroot' => ROOT
+        ]);
         $pdf->loadHtml($html);
         $pdf->setPaper('A4', 'portrait');
         $pdf->render();
