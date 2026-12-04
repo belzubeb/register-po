@@ -44,7 +44,7 @@ $on = function ($routes) use ($route) { return in_array($route, $routes, true) ?
 <div class="shell">
     <aside class="sidebar" id="sidebar">
         <a class="brand" href="<?= e(url('dashboard')) ?>" aria-label="Register PO - ke dashboard">
-            <span class="brand-logo"><img src="<?= e(asset('img/logo.png')) ?>" alt="Starion PT WOOIN"></span>
+            <span class="brand-logo"><img src="<?= e(asset_v('img/logo.png')) ?>" alt="Starion PT WOOIN"></span>
             <span class="brand-sub">Pengajuan dan Arsip</span>
         </a>
         <nav class="nav" aria-label="Menu utama">
@@ -74,7 +74,7 @@ $on = function ($routes) use ($route) { return in_array($route, $routes, true) ?
     <div class="content">
         <header class="topbar">
             <button type="button" class="menu-btn" id="menu-btn" aria-label="Buka menu" aria-expanded="false" aria-controls="sidebar"><?= icon('menu') ?></button>
-            <img src="<?= e(asset('img/logo.png')) ?>" alt="Starion PT WOOIN">
+            <img src="<?= e(asset_v('img/logo.png')) ?>" alt="Starion PT WOOIN">
         </header>
         <main id="main">
             <?php if (!empty($flash['ok'])): foreach ($flash['ok'] as $m): ?>
