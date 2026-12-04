@@ -292,7 +292,7 @@ if (!$isPO) {
 <tr class="rh"><td colspan="12" class="bx nr nt dec">[&nbsp;&nbsp;]&nbsp;&nbsp;POSTPONE</td></tr>
 <tr class="gap"><td colspan="26" class="nn"></td></tr>
 <?php foreach ($wRows as $wLab => $wHtml): ?>
-<tr><td class="nn"></td><td colspan="2" class="nn wl"><?= $wLab ?> :</td><td colspan="23" class="nn wv"><?= $wHtml ?></td></tr>
+<tr><td colspan="2" class="nn"></td><td colspan="2" class="nn wl"><?= $wLab ?> :</td><td colspan="22" class="nn wv"><?= $wHtml ?></td></tr>
 <?php endforeach; ?>
 <tr class="gap"><td colspan="26" class="nn"></td></tr>
 <tr class="flex-spacer"><td colspan="3" class="nn"></td><td colspan="22" class="nn" style="height:100%"><div class="wys"><?= $bodyHtml ?></div></td><td colspan="1" class="nn"></td></tr>
