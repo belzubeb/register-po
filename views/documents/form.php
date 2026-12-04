@@ -288,7 +288,7 @@ $backUrl = $d ? url('documents/show', ['id' => $d['id']]) : url('documents');
             promotion: false,
             statusbar: true,
             resize: true,
-            object_resizing: 'img',
+            object_resizing: true,
             resize_img_proportional: true,
             image_dimensions: true,
             // Tombol ukuran gambar: klik gambarnya dulu, lalu pilih ukuran (S / M / L / Penuh). Berlaku juga untuk gambar yang sudah terlanjur ada.
