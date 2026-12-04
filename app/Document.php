@@ -84,12 +84,44 @@ class Document
         return $t;
     }
 
-    public static function discountOf($d) { return isset($d['discount']) ? (float) $d['discount'] : 0.0; }
+    public static function discountType($d) { return isset($d['discount_type']) && $d['discount_type'] === 'percent' ? 'percent' : 'amount'; }
+    public static function discountValue($d) { return isset($d['discount']) ? (float) $d['discount'] : 0.0; }
+    public static function ppnPercent($d) { return isset($d['ppn_percent']) ? (float) $d['ppn_percent'] : 0.0; }
+    public static function taxInvoiceNo($d) { return isset($d['tax_invoice_no']) ? (string) $d['tax_invoice_no'] : ''; }
 
-    /** Total akhir PO = subtotal barang dikurangi diskon (tidak pernah negatif). */
+    /** Nominal diskon dalam Rupiah, dihitung dari tipe (amount/percent). */
+    public static function discountAmount($d, $subtotal = null)
+    {
+        $sub = $subtotal !== null ? (float) $subtotal : self::total($d['items'] ?? []);
+        $val = self::discountValue($d);
+        if (self::discountType($d) === 'percent') {
+            $val = $sub * ($val / 100);
+        }
+        return max(0.0, min($sub, round($val, 2)));
+    }
+
+    /** Kompatibilitas lama: nominal diskon rupiah. */
+    public static function discountOf($d, $subtotal = null) { return self::discountAmount($d, $subtotal); }
+
+    /** Total setelah diskon, sebelum PPN. */
+    public static function afterDiscount($d, $items)
+    {
+        $sub = self::total($items);
+        return max(0.0, $sub - self::discountAmount($d, $sub));
+    }
+
+    /** Nominal PPN. */
+    public static function ppnAmount($d, $items)
+    {
+        $ppn = self::ppnPercent($d);
+        if ($ppn <= 0) { return 0.0; }
+        return round(self::afterDiscount($d, $items) * ($ppn / 100), 2);
+    }
+
+    /** Total akhir = subtotal - diskon + PPN. */
     public static function grandTotal($d, $items)
     {
-        return max(0.0, self::total($items) - self::discountOf($d));
+        return max(0.0, self::afterDiscount($d, $items) + self::ppnAmount($d, $items));
     }
 
     /** Tabel HTML dari barang lama (proposal yang dibuat sebelum ada WYSIWYG). */

@@ -26,7 +26,7 @@ function field_for_error($msg)
 {
     $map = [
         'Dept terkait' => 'related_department_id', 'Subjek wajib' => 'subject', 'Vendor wajib' => 'vendor',
-        'Alamat vendor' => 'vendor_address', 'Tipe bayar' => 'pay_type', 'Diskon' => 'discount',
+        'Alamat vendor' => 'vendor_address', 'Tipe bayar' => 'pay_type', 'Diskon' => 'discount', 'PPN' => 'ppn_percent', 'Faktur pajak' => 'tax_invoice_no',
         'Proposal rujukan' => 'ref_document_id', 'Isi barang proposal' => 'body',
     ];
     foreach ($map as $prefix => $field) {
@@ -299,12 +299,31 @@ function parse_doc_input($type, $deptId)
         if (in_array($pay, ['cash', 'tempo'], true)) { $in['pay_type'] = $pay; } else { $errors[] = 'Tipe bayar tidak valid.'; }
     }
 
+    $in['discount_type'] = post('discount_type', 'amount') === 'percent' ? 'percent' : 'amount';
     $in['discount'] = 0.0;
     $disc = trim((string) post('discount', ''));
     if ($type === 'PO' && $disc !== '') {
-        if (is_numeric($disc) && (float) $disc >= 0) { $in['discount'] = round((float) $disc, 2); }
-        else { $errors[] = 'Diskon harus angka dan tidak boleh negatif.'; }
+        if (is_numeric($disc) && (float) $disc >= 0) {
+            $in['discount'] = round((float) $disc, 2);
+            if ($in['discount_type'] === 'percent' && $in['discount'] > 100) {
+                $errors[] = 'Diskon persen tidak boleh lebih dari 100%.';
+            }
+        } else { $errors[] = 'Diskon harus angka dan tidak boleh negatif.'; }
     }
+
+    $in['ppn_percent'] = 0.0;
+    $ppn = trim((string) post('ppn_percent', ''));
+    if ($ppn !== '') {
+        if (is_numeric($ppn) && (float) $ppn >= 0 && (float) $ppn <= 100) {
+            $in['ppn_percent'] = round((float) $ppn, 2);
+        } else {
+            $errors[] = 'PPN harus angka antara 0 sampai 100.';
+        }
+    }
+
+    $inv = trim((string) post('tax_invoice_no', ''));
+    if (mb_strlen($inv) > 60) { $errors[] = 'Faktur pajak maksimal 60 karakter.'; }
+    $in['tax_invoice_no'] = $inv !== '' ? $inv : null;
 
     $in['ref_document_id'] = null;
     $ref = post('ref_document_id', '');
@@ -353,7 +372,11 @@ function parse_doc_input($type, $deptId)
         $items[] = ['name' => $name, 'qty' => (float) $qty, 'unit' => $unit, 'price' => (float) $price];
     }
     if ($type === 'PO' && !$items) { $errors[] = 'Isi minimal satu barang.'; }
-    if ($type === 'PO' && $items && $in['discount'] > Document::total($items)) { $errors[] = 'Diskon tidak boleh lebih besar dari subtotal barang.'; }
+    if ($type === 'PO' && $items) {
+        $subtotal = Document::total($items);
+        $discAmt = $in['discount_type'] === 'percent' ? ($subtotal * ($in['discount'] / 100)) : $in['discount'];
+        if ($discAmt - $subtotal > 0.00001) { $errors[] = 'Diskon tidak boleh lebih besar dari subtotal barang.'; }
+    }
     return [$in, array_values(array_unique($errors)), $items];
 }
 function insert_items($docId, $items)
@@ -375,10 +398,10 @@ function documents_store()
     $id = DB::tx(function () use ($type, $u, $in, $items) {
         $now = now_sql();
         $id = DB::insert(
-            'INSERT INTO documents (type, department_id, related_department_id, priority, subject, vendor, vendor_address, pay_type, discount, ref_document_id, w5, body, created_by, created_at, updated_at)
-             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+            'INSERT INTO documents (type, department_id, related_department_id, priority, subject, vendor, vendor_address, pay_type, discount, discount_type, ppn_percent, tax_invoice_no, ref_document_id, w5, body, created_by, created_at, updated_at)
+             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
             [$type, $u['department_id'], $in['related_department_id'], $in['priority'], $in['subject'], $in['vendor'], $in['vendor_address'],
-             $in['pay_type'], $in['discount'], $in['ref_document_id'], $in['w5'], $in['body'], $u['id'], $now, $now]
+             $in['pay_type'], $in['discount'], $in['discount_type'], $in['ppn_percent'], $in['tax_invoice_no'], $in['ref_document_id'], $in['w5'], $in['body'], $u['id'], $now, $now]
         );
         insert_items($id, $items);
         Document::log($id, $u['id'], 'Dibuat (draft)');
@@ -398,8 +421,8 @@ function documents_update()
     $relDeptId = !empty($d['number']) ? $d['related_department_id'] : $in['related_department_id'];
 
     DB::tx(function () use ($d, $u, $in, $items, $relDeptId) {
-        DB::run('UPDATE documents SET related_department_id = ?, priority = ?, subject = ?, vendor = ?, vendor_address = ?, pay_type = ?, discount = ?, ref_document_id = ?, w5 = ?, body = ?, updated_at = ? WHERE id = ?',
-            [$relDeptId, $in['priority'], $in['subject'], $in['vendor'], $in['vendor_address'], $in['pay_type'], $in['discount'], $in['ref_document_id'], $in['w5'], $in['body'], now_sql(), $d['id']]);
+        DB::run('UPDATE documents SET related_department_id = ?, priority = ?, subject = ?, vendor = ?, vendor_address = ?, pay_type = ?, discount = ?, discount_type = ?, ppn_percent = ?, tax_invoice_no = ?, ref_document_id = ?, w5 = ?, body = ?, updated_at = ? WHERE id = ?',
+            [$relDeptId, $in['priority'], $in['subject'], $in['vendor'], $in['vendor_address'], $in['pay_type'], $in['discount'], $in['discount_type'], $in['ppn_percent'], $in['tax_invoice_no'], $in['ref_document_id'], $in['w5'], $in['body'], now_sql(), $d['id']]);
         DB::run('DELETE FROM document_items WHERE document_id = ?', [$d['id']]);
         insert_items($d['id'], $items);
         Document::log($d['id'], $u['id'], 'Diubah');

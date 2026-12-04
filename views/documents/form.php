@@ -101,7 +101,7 @@ $backUrl = $d ? url('documents/show', ['id' => $d['id']]) : url('documents');
                         <div>
                             <label for="ref_document_id">Rujukan proposal <span class="opt">(opsional)</span></label>
                             <select id="ref_document_id" name="ref_document_id">
-                                <option value="">Tanpa proposal (beli langsung)</option>
+                                <option value="">Tanpa proposal</option>
                                 <?php foreach ($proposals as $p): ?>
                                     <option value="<?= (int) $p['id'] ?>"<?= sel((string) $val('ref_document_id') === (string) $p['id']) ?>><?= e($p['number']) ?> - <?= e($p['subject']) ?></option>
                                 <?php endforeach; ?>
@@ -111,6 +111,24 @@ $backUrl = $d ? url('documents/show', ['id' => $d['id']]) : url('documents');
 
                     <div class="g prp-only">
                         <div><label for="subject">Subjek <span class="req" aria-hidden="true">*</span><span class="sr">(wajib)</span></label><input id="subject" name="subject" value="<?= e($val('subject')) ?>"<?= ferr_attr('subject') ?>><?= ferr_msg('subject') ?></div>
+                    </div>
+
+                    <div class="g">
+                        <div>
+                            <label for="ppn_percent">PPN <span class="opt">(opsional)</span></label>
+                            <div style="display:flex;align-items:center;gap:.4rem">
+                                <input id="ppn_percent" name="ppn_percent" type="number" step="any" min="0" max="100" value="<?= e(num($val('ppn_percent', 0))) ?>" aria-label="PPN persen"<?= ferr_attr('ppn_percent') ?>>
+                                <span class="mut">%</span>
+                            </div>
+                            <?= ferr_msg('ppn_percent') ?>
+                            <div class="hint">Isi 0 atau kosongkan kalau tanpa PPN.</div>
+                        </div>
+                        <div>
+                            <label for="tax_invoice_no">Faktur pajak <span class="opt">(opsional)</span></label>
+                            <input id="tax_invoice_no" name="tax_invoice_no" value="<?= e($val('tax_invoice_no')) ?>" maxlength="60"<?= ferr_attr('tax_invoice_no') ?>>
+                            <?= ferr_msg('tax_invoice_no') ?>
+                            <div class="hint">Nomor faktur pajak (mis. 010.001-26.00000001). Boleh diisi bersamaan dengan PPN.</div>
+                        </div>
                     </div>
                 </div>
             </section>
@@ -131,11 +149,17 @@ $backUrl = $d ? url('documents/show', ['id' => $d['id']]) : url('documents');
                         <?php endforeach; ?>
                     </div>
                     <button type="button" class="btn sm" onclick="addItem()"><?= icon('plus') ?> Tambah barang</button>
-                    <div style="margin-top:1rem;max-width:18rem">
-                        <label for="discount">Diskon (Rp)</label>
-                        <input id="discount" name="discount" type="number" step="any" min="0" value="<?= e(num($val('discount', 0))) ?>" aria-label="Diskon"<?= ferr_attr('discount') ?>>
+                    <div style="margin-top:1rem;max-width:22rem">
+                        <label for="discount">Diskon <span class="opt">(opsional)</span></label>
+                        <div style="display:flex;gap:.5rem;align-items:center">
+                            <select id="discount_type" name="discount_type" aria-label="Tipe diskon" style="max-width:7rem">
+                                <option value="amount"<?= sel($val('discount_type', 'amount') === 'amount') ?>>Rp</option>
+                                <option value="percent"<?= sel($val('discount_type', 'amount') === 'percent') ?>>%</option>
+                            </select>
+                            <input id="discount" name="discount" type="number" step="any" min="0" value="<?= e(num($val('discount', 0))) ?>" aria-label="Nilai diskon"<?= ferr_attr('discount') ?>>
+                        </div>
                         <?= ferr_msg('discount') ?>
-                        <div class="hint">Dikurangkan dari subtotal. Kosongkan atau isi 0 kalau tidak ada.</div>
+                        <div class="hint">Pilih Rp untuk potongan langsung, atau % dari subtotal. Kosongkan/0 kalau tidak ada.</div>
                     </div>
                 </div>
             </section>
@@ -166,7 +190,7 @@ $backUrl = $d ? url('documents/show', ['id' => $d['id']]) : url('documents');
             <section class="card sticky">
                 <div class="card-h"><h2>Ringkasan</h2></div>
                 <div class="card-b stack">
-                    <div class="po-only"><span class="mut small">Total setelah diskon</span><div class="total" id="total">Rp 0</div></div>
+                    <div class="po-only"><span class="mut small">Total (setelah diskon &amp; PPN)</span><div class="total" id="total">Rp 0</div></div>
                     <p class="hint" style="margin:0"><span class="req" aria-hidden="true">*</span> wajib diisi. Simpan dulu sebagai draft; nomor baru dibuat saat Anda klik <b>Terbitkan</b> di halaman detail.</p>
                     <div class="form-actions">
                         <button type="submit" class="btn p"><?= $d && $d['number'] ? 'Simpan perubahan' : 'Simpan draft' ?></button>
@@ -189,9 +213,16 @@ $backUrl = $d ? url('documents/show', ['id' => $d['id']]) : url('documents');
             s += q * p;
         });
         var dc = document.getElementById('discount');
-        var disc = dc ? (parseFloat(dc.value) || 0) : 0;
+        var dt = document.getElementById('discount_type');
+        var discVal = dc ? (parseFloat(dc.value) || 0) : 0;
+        var disc = (dt && dt.value === 'percent') ? (s * discVal / 100) : discVal;
+        if (disc > s) { disc = s; }
+        var ppnEl = document.getElementById('ppn_percent');
+        var ppnP = ppnEl ? (parseFloat(ppnEl.value) || 0) : 0;
+        var after = Math.max(0, s - disc);
+        var ppn = after * ppnP / 100;
         var t = document.getElementById('total');
-        if (t) { t.textContent = idr(Math.max(0, s - disc)); }
+        if (t) { t.textContent = idr(after + ppn); }
     }
     function addItem() {
         var row = document.createElement('div');
@@ -375,6 +406,8 @@ $backUrl = $d ? url('documents/show', ['id' => $d['id']]) : url('documents');
     });
     document.getElementById('items').addEventListener('input', recalc);
     document.getElementById('discount').addEventListener('input', recalc);
+    document.getElementById('discount_type').addEventListener('change', recalc);
+    document.getElementById('ppn_percent').addEventListener('input', recalc);
     toggleType();
     recalc();
 </script>

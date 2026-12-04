@@ -30,6 +30,8 @@ $accept = '.' . implode(',.', Attachment::allowedExt());
                         <div><dt>Vendor</dt><dd><?= e($d['vendor']) ?></dd></div>
                         <div><dt>Alamat vendor</dt><dd><?= !empty($d['vendor_address']) ? nl2br(e($d['vendor_address'])) : '-' ?></dd></div>
                         <div><dt>Tipe bayar</dt><dd><?= e($d['pay_type'] ?: '-') ?></dd></div>
+                        <div><dt>PPN</dt><dd><?= Document::ppnPercent($d) > 0 ? e(num(Document::ppnPercent($d))) . '%' : '-' ?></dd></div>
+                        <div><dt>Faktur pajak</dt><dd><?= !empty($d['tax_invoice_no']) ? e($d['tax_invoice_no']) : '-' ?></dd></div>
                         <div><dt>Rujukan proposal</dt><dd><?php if ($d['ref_document_id']): ?><a href="<?= e(url('documents/show', ['id' => $d['ref_document_id']])) ?>"><?= e($d['ref_number']) ?></a><?php else: ?>Tanpa proposal<?php endif; ?></dd></div>
                     <?php else: ?>
                         <div><dt>Subjek</dt><dd><?= e($d['subject']) ?></dd></div>
@@ -38,6 +40,8 @@ $accept = '.' . implode(',.', Attachment::allowedExt());
                             foreach ($derived as $x) { $links[] = '<a href="' . e(url('documents/show', ['id' => $x['id']])) . '">' . e($x['number'] ?: 'Draft') . '</a>'; }
                             echo $links ? implode(', ', $links) : 'belum ada';
                         ?></dd></div>
+                        <div><dt>PPN</dt><dd><?= Document::ppnPercent($d) > 0 ? e(num(Document::ppnPercent($d))) . '%' : '-' ?></dd></div>
+                        <div><dt>Faktur pajak</dt><dd><?= !empty($d['tax_invoice_no']) ? e($d['tax_invoice_no']) : '-' ?></dd></div>
                     <?php endif; ?>
                     <div><dt>Dibuat oleh</dt><dd><?= e($d['creator_name']) ?> &middot; <?= e(fmt_dt($d['created_at'])) ?></dd></div>
                     <div><dt>Bukti tanda tangan</dt><dd><?= $attach > 0 ? $attach . ' berkas' : 'belum ada' ?></dd></div>
@@ -67,9 +71,15 @@ $accept = '.' . implode(',.', Attachment::allowedExt());
                         <?php if ($can['prices']): ?><td class="r num"><?= e(rp($i['price'])) ?></td><td class="r num"><?= e(rp($i['qty'] * $i['price'])) ?></td><?php endif; ?></tr>
                 <?php endforeach; ?>
                 <?php if ($can['prices']): ?>
-                    <?php if (Document::discountOf($d) > 0): ?>
-                        <tr><td colspan="3" class="r">Subtotal</td><td class="r num"><?= e(rp(Document::total($items))) ?></td></tr>
-                        <tr><td colspan="3" class="r">Diskon</td><td class="r num">- <?= e(rp(Document::discountOf($d))) ?></td></tr>
+                    <?php $sub = Document::total($items); $discAmt = Document::discountOf($d, $sub); $ppnAmt = Document::ppnAmount($d, $items); ?>
+                    <?php if ($discAmt > 0 || $ppnAmt > 0): ?>
+                        <tr><td colspan="3" class="r">Subtotal</td><td class="r num"><?= e(rp($sub)) ?></td></tr>
+                        <?php if ($discAmt > 0): ?>
+                            <tr><td colspan="3" class="r">Diskon<?= Document::discountType($d) === 'percent' ? ' (' . e(num(Document::discountValue($d))) . '%)' : '' ?></td><td class="r num">- <?= e(rp($discAmt)) ?></td></tr>
+                        <?php endif; ?>
+                        <?php if ($ppnAmt > 0): ?>
+                            <tr><td colspan="3" class="r">PPN <?= e(num(Document::ppnPercent($d))) ?>%</td><td class="r num"><?= e(rp($ppnAmt)) ?></td></tr>
+                        <?php endif; ?>
                     <?php endif; ?>
                     <tr><th colspan="3" class="r">Total</th><th class="r num"><?= e(rp(Document::grandTotal($d, $items))) ?></th></tr>
                 <?php endif; ?>

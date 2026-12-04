@@ -40,6 +40,21 @@ Sistem register dan pengajuan dokumen **Purchase Order (PO)** dan **Proposal (PR
 
 ---
 
+## 💰 PPN, Faktur Pajak, dan Diskon (v4)
+
+- **PPN opsional** untuk PO maupun Proposal: isi persen (0–100), kosongkan/0 jika tanpa PPN. PPN dihitung dari subtotal setelah diskon.
+- **Faktur pajak opsional**: isi nomor faktur pajak (maks. 60 karakter), boleh bersamaan dengan PPN.
+- **Diskon PO**: pilih tipe **Rp** (potongan langsung) atau **%** (persen dari subtotal), lalu isi nilainya.
+- Total akhir = subtotal − diskon + PPN.
+
+Jika database sudah ada (upgrade dari v3), jalankan migrasi:
+
+```bash
+mysql -u root -p register_po < database/migration_v4_ppn_diskon.sql
+```
+
+---
+
 ## ⚙️ Konfigurasi PHP & Server (`php.ini`)
 
 Pastikan direktif `php.ini` dikonfigurasi sesuai kebutuhan pengunggahan bukti tanda tangan:

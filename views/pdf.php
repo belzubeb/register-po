@@ -15,7 +15,12 @@ $kop = is_file($kopFile) ? 'data:image/png;base64,' . base64_encode(file_get_con
 $isPrint = !empty($print);   // true = cadangan cetak lewat browser (tanpa Dompdf)
 $isPO = $d['type'] === 'PO';
 $subtotal = Document::total($items);
-$discount = Document::discountOf($d);
+$discount = Document::discountOf($d, $subtotal);
+$discountType = Document::discountType($d);
+$discountValue = Document::discountValue($d);
+$ppnPercent = Document::ppnPercent($d);
+$ppnAmount = Document::ppnAmount($d, $items);
+$taxInvoice = Document::taxInvoiceNo($d);
 $total = Document::grandTotal($d, $items);
 $numberText = $d['number'] . ((int) $d['revision'] > 0 ? ' (Rev. ' . (int) $d['revision'] . ')' : '');
 // Tanggal PO diambil dari nomor terbit (urut/tgl/bln/DEPT/tahun) supaya stabil
@@ -26,7 +31,8 @@ if (!empty($d['number']) && preg_match('#^\d+/(\d{2})/(\d{2})/[A-Z0-9\-]+/(\d{4}
     if ($ts) { $docDate = date('Y-m-d', $ts); }
 }
 $blank = max(0, 14 - count($items));
-$term = $d['pay_type'] === 'tempo' ? 'Term Payment : 45 Days' : ($d['pay_type'] === 'cash' ? 'Term Payment : Cash' : '');
+$payType = isset($d['pay_type']) ? $d['pay_type'] : '';
+$term = $payType === 'tempo' ? 'Term Payment : 45 Days' : ($payType === 'cash' ? 'Term Payment : Cash' : '');
 $priorityLabel = ['tinggi' => 'Tinggi', 'sedang' => 'Sedang', 'rendah' => 'Rendah'];
 $prio = isset($priorityLabel[$d['priority']]) ? $priorityLabel[$d['priority']] : $d['priority'];
 
@@ -254,11 +260,16 @@ if (!$isPO) {
         <td width="48%">
             <b>Note :</b><br>
             <?php if ($term): ?>&nbsp;&nbsp;&nbsp;&nbsp;<?= e($term) ?><?php endif; ?>
+            <?php if ($ppnPercent > 0): ?><br>&nbsp;&nbsp;&nbsp;&nbsp;PPN : <?= e(num($ppnPercent)) ?>%<?php endif; ?>
+            <?php if ($taxInvoice !== ''): ?><br>&nbsp;&nbsp;&nbsp;&nbsp;Faktur Pajak : <?= e($taxInvoice) ?><?php endif; ?>
         </td>
         <td width="52%">
             <table class="tot">
                 <tr><td class="box c" width="38%">Sub Total</td><td class="box r"><?= e(rp($subtotal)) ?></td></tr>
-                <tr><td class="c">Discount</td><td class="r"><?= $discount > 0 ? '- ' . e(rp($discount)) : e(rp(0)) ?></td></tr>
+                <tr><td class="c">Discount<?= $discount > 0 && $discountType === 'percent' ? ' (' . e(num($discountValue)) . '%)' : '' ?></td><td class="r"><?= $discount > 0 ? '- ' . e(rp($discount)) : e(rp(0)) ?></td></tr>
+                <?php if ($ppnAmount > 0): ?>
+                    <tr><td class="c">PPN <?= e(num($ppnPercent)) ?>%</td><td class="r"><?= e(rp($ppnAmount)) ?></td></tr>
+                <?php endif; ?>
                 <tr><td class="c">TOTAL</td><td class="r"><?= e(rp($total)) ?></td></tr>
             </table>
         </td>
@@ -297,6 +308,13 @@ if (!$isPO) {
 <tr class="gap"><td colspan="26" class="nn"></td></tr>
 <tr class="flex-spacer"><td colspan="3" class="nn"></td><td colspan="22" class="nn" style="height:100%"><div class="wys"><?= $bodyHtml ?></div></td><td colspan="1" class="nn"></td></tr>
 <tr class="gap2"><td colspan="26" class="nn"></td></tr>
+<?php if ($ppnPercent > 0 || $taxInvoice !== ''): ?>
+<tr><td colspan="3" class="nn"></td><td colspan="22" class="nn" style="padding:2px 3px 6px;font-size:10px">
+    <?php if ($ppnPercent > 0): ?>PPN : <?= e(num($ppnPercent)) ?>%<?php endif; ?>
+    <?php if ($ppnPercent > 0 && $taxInvoice !== ''): ?>&nbsp;&nbsp;|&nbsp;&nbsp;<?php endif; ?>
+    <?php if ($taxInvoice !== ''): ?>Faktur Pajak : <?= e($taxInvoice) ?><?php endif; ?>
+</td><td colspan="1" class="nn"></td></tr>
+<?php endif; ?>
 <tr class="bottom-row"><td colspan="1" class="nn"></td><td colspan="25" class="nn cls" style="padding-bottom: 20px;">Demikian Proposal ini kami sampaikan , atas perhatian dan kerjasamanya kami ucapkan terima kasih</td></tr>
 <tr class="gap2"><td colspan="26" class="nn"></td></tr>
 </table>
