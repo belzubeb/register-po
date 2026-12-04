@@ -117,42 +117,63 @@ function auth_login()
 function auth_logout() { Auth::logout(); redirect('login'); }
 
 /* ---------- dashboard ---------- */
+/** Dashboard hanya ringkasan angka. Daftar dokumen ada di halaman Dokumen (dengan filter dari kartu yang diklik). */
 function dashboard_index()
 {
     $u = Auth::user();
+    $isDev = Policy::isDev($u);
+    list($vis, $params) = Document::visibleSql($u, 'd');
 
-    if (Policy::isDev($u)) {
-        $recent = DB::all('SELECT l.*, u.name AS user_name, d.number AS doc_number, d.id AS doc_id
-                           FROM activity_logs l LEFT JOIN users u ON u.id = l.user_id LEFT JOIN documents d ON d.id = l.document_id
-                           ORDER BY l.id DESC LIMIT 10');
-        render('dashboard', [
-            'title' => 'Dashboard',
-            'mode' => 'dev',
-            'counts' => Document::countsByStatus('1=1', []),
-            'tanpaBukti' => Document::terbitTanpaBukti('1=1', []),
-            'recent' => $recent,
-            'recentDocs' => Document::listRows('1=1', [], 8),
-        ]);
-        return;
+    $thisStart = date('Y-m-01');
+    $nextStart = date('Y-m-01', strtotime('+1 month', strtotime($thisStart)));
+    $prevStart = date('Y-m-01', strtotime('-1 month', strtotime($thisStart)));
+
+    // Jumlah dokumen yang dibuat bulan ini dan bulan lalu, per jenis dan status.
+    $month = [];
+    foreach (['PO', 'PRP'] as $t) { $month[$t] = ['total' => 0, 'prev' => 0, 'status' => []]; }
+    $rows = DB::all(
+        'SELECT d.type, d.status, (d.created_at >= ?) AS cur, COUNT(*) AS c
+         FROM documents d
+         WHERE ' . $vis . ' AND d.created_at >= ? AND d.created_at < ?
+         GROUP BY d.type, d.status, cur',
+        array_merge([$thisStart], $params, [$prevStart, $nextStart])
+    );
+    foreach ($rows as $r) {
+        if (!isset($month[$r['type']])) { continue; }
+        $n = (int) $r['c'];
+        if ((int) $r['cur'] === 1) {
+            $month[$r['type']]['total'] += $n;
+            $month[$r['type']]['status'][$r['status']] = $n;
+        } else {
+            $month[$r['type']]['prev'] += $n;
+        }
     }
 
-    $dept = (int) $u['department_id'];
-    $counts = Document::countsByStatus('d.department_id = ?', [$dept]);
-    $todoWhere = "d.department_id = ? AND (d.status = 'draft' OR (d.status = 'terbit'
-                AND NOT EXISTS (SELECT 1 FROM document_attachments a WHERE a.document_id = d.id)))";
-    $per = 8;
-    $tp = page_num('tp');
-    $todoTotal = (int) DB::one('SELECT COUNT(*) AS c FROM documents d WHERE ' . $todoWhere, [$dept])['c'];
-    $tp = min($tp, max(1, (int) ceil($todoTotal / $per)));
+    $depts = [];
+    if ($isDev) {
+        $depts = DB::all(
+            "SELECT dp.id, dp.code, dp.name,
+                    SUM(d.type = 'PO' AND d.created_at >= ? AND d.created_at < ?) AS po,
+                    SUM(d.type = 'PRP' AND d.created_at >= ? AND d.created_at < ?) AS prp,
+                    SUM(d.status = 'terbit' AND NOT EXISTS (SELECT 1 FROM document_attachments a WHERE a.document_id = d.id)) AS tanpa_bukti
+             FROM departments dp
+             JOIN documents d ON d.department_id = dp.id
+             GROUP BY dp.id, dp.code, dp.name
+             ORDER BY dp.code",
+            [$thisStart, $nextStart, $thisStart, $nextStart]
+        );
+    }
+
     render('dashboard', [
         'title' => 'Dashboard',
-        'mode' => 'admin',
-        'counts' => $counts,
-        'tanpaBukti' => Document::terbitTanpaBukti('d.department_id = ?', [$dept]),
-        'todo' => Document::listRows($todoWhere, [$dept], $per, ($tp - 1) * $per),
-        'todoTotal' => $todoTotal,
-        'todoPager' => pager_html($todoTotal, $tp, $per, 'dashboard', [], 'tp'),
-        'recent' => Document::listRows('d.department_id = ?', [$dept], 8),
+        'mode' => $isDev ? 'dev' : 'admin',
+        'monthKey' => date('Y-m', strtotime($thisStart)),
+        'monthNum' => (int) date('n', strtotime($thisStart)),
+        'monthYear' => date('Y', strtotime($thisStart)),
+        'month' => $month,
+        'counts' => Document::countsByStatus($vis, $params),
+        'tanpaBukti' => Document::terbitTanpaBukti($vis, $params),
+        'depts' => $depts,
     ]);
 }
 
@@ -175,6 +196,13 @@ function documents_index()
     }
     if (Policy::isDev($u) && !empty($_GET['dept'])) {
         $where[] = 'd.department_id = ?'; $params[] = (int) $_GET['dept']; $filters['dept'] = (int) $_GET['dept'];
+    }
+    if (!empty($_GET['month']) && preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', (string) $_GET['month'])) {
+        $ms = $_GET['month'] . '-01';
+        $me = date('Y-m-01', strtotime('+1 month', strtotime($ms)));
+        $where[] = 'd.created_at >= ? AND d.created_at < ?';
+        array_push($params, $ms, $me);
+        $filters['month'] = $_GET['month'];
     }
     if (!empty($_GET['bukti']) && $_GET['bukti'] === 'belum') {
         $where[] = 'd.status = ? AND NOT EXISTS (SELECT 1 FROM document_attachments a WHERE a.document_id = d.id)';
@@ -664,6 +692,39 @@ function documents_bukti_download()
     header('Content-Type: ' . ($att['mime'] ?: 'application/octet-stream'));
     header('X-Content-Type-Options: nosniff');
     header('Content-Disposition: attachment; filename="' . $fallback . '"; filename*=UTF-8\'\'' . rawurlencode($name));
+    header('Content-Length: ' . filesize($path));
+    header('Cache-Control: private, no-store');
+    header('Pragma: no-cache');
+    readfile($path);
+    exit;
+}
+
+/** Pratinjau bukti di browser (inline). Hanya PDF dan gambar; jenis lain tetap lewat unduh. */
+function documents_bukti_preview()
+{
+    $att = Attachment::find(isset($_GET['id']) ? $_GET['id'] : 0);
+    if (!$att) { abort(404, 'Berkas bukti tidak ditemukan.'); }
+    $d = load_doc($att['document_id']);
+    authorize('downloadBukti', $d);
+    if (!Attachment::previewable($att)) {
+        abort(415, 'Jenis berkas ini tidak bisa dipratinjau. Silakan unduh berkasnya.');
+    }
+    $path = Attachment::path($att);
+    if ($path === null) { abort(404, 'Berkas bukti tidak ditemukan di server.'); }
+
+    $name = (string) $att['original_name'];
+    $fallback = preg_replace('/[^\x20-\x7E]/', '_', $name);
+    $fallback = str_replace(['"', '\\', "\r", "\n"], '_', $fallback);
+    if ($fallback === '') { $fallback = 'bukti'; }
+
+    header('Content-Type: ' . $att['mime']);
+    header('X-Content-Type-Options: nosniff');
+    header('X-Frame-Options: SAMEORIGIN');
+    // Gambar: kunci total. PDF: viewer bawaan browser tidak jalan kalau di-sandbox, jadi tanpa CSP.
+    if (strpos((string) $att['mime'], 'image/') === 0) {
+        header("Content-Security-Policy: default-src 'none'; sandbox");
+    }
+    header('Content-Disposition: inline; filename="' . $fallback . '"; filename*=UTF-8\'\'' . rawurlencode($name));
     header('Content-Length: ' . filesize($path));
     header('Cache-Control: private, no-store');
     header('Pragma: no-cache');

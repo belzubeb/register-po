@@ -124,35 +124,47 @@ $accept = '.' . implode(',.', Attachment::allowedExt());
                 <?php endif; ?>
 
                 <?php if ($attachments): ?>
-                    <div class="tw"><table>
-                        <thead><tr><th>Berkas</th><th class="r">Ukuran</th><th>Diunggah</th><th>Aksi</th></tr></thead>
-                        <tbody>
-                        <?php foreach ($attachments as $a): ?>
-                            <tr>
-                                <td><?= e($a['original_name']) ?></td>
-                                <td class="r num"><?= e(Attachment::human($a['size'])) ?></td>
-                                <td><?= e($a['user_name'] ?: '-') ?><div class="mut small"><?= e(fmt_dt($a['uploaded_at'])) ?></div></td>
-                                <td>
-                                    <?php if (!empty($can['downloadBukti'])): ?>
-                                        <a class="small" href="<?= e(url('documents/bukti/download', ['id' => $a['id']])) ?>">Unduh</a>
-                                    <?php elseif (!$canDeleteAtt): ?>
-                                        <span class="mut small">&mdash;</span>
-                                    <?php endif; ?>
-                                    <?php if ($canDeleteAtt): ?>
-                                        <form method="POST" action="<?= e(url('documents/bukti/delete')) ?>" style="display:inline"
-                                              data-confirm-title="Hapus bukti tanda tangan?"
-                                              data-confirm-message="Berkas bukti yang dihapus tidak dapat dikembalikan."
-                                              data-confirm-ok="Ya, hapus"
-                                              data-confirm-tone="danger">
-                                            <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $a['id'] ?>">
-                                            <button type="submit" class="btn sm d" style="margin-left:.4rem">Hapus</button>
-                                        </form>
-                                    <?php endif; ?>
-                                </td>
-                            </tr>
-                        <?php endforeach; ?>
-                        </tbody>
-                    </table></div>
+                    <ul class="bk-list">
+                    <?php foreach ($attachments as $a):
+                        $kind = Attachment::kind($a);
+                        $prevUrl = e(url('documents/bukti/preview', ['id' => $a['id']]));
+                        $dlUrl = e(url('documents/bukti/download', ['id' => $a['id']]));
+                        $canPrev = !empty($can['downloadBukti']) && $kind !== 'file';
+                        $ext = strtoupper(pathinfo((string) $a['original_name'], PATHINFO_EXTENSION));
+                    ?>
+                        <li class="bk">
+                            <?php if ($canPrev): ?>
+                                <button type="button" class="bk-thumb <?= e($kind) ?>" data-bk-open data-kind="<?= e($kind) ?>" data-src="<?= $prevUrl ?>" data-dl="<?= $dlUrl ?>" data-name="<?= e($a['original_name']) ?>" aria-label="Pratinjau <?= e($a['original_name']) ?>">
+                                    <?php if ($kind === 'image'): ?><img src="<?= $prevUrl ?>" alt="" loading="lazy"><?php else: ?><?= icon('file') ?><span><?= e($ext) ?></span><?php endif; ?>
+                                </button>
+                            <?php else: ?>
+                                <span class="bk-thumb file"><?= icon('file') ?><span><?= e($ext ?: 'FILE') ?></span></span>
+                            <?php endif; ?>
+                            <div class="bk-info">
+                                <b title="<?= e($a['original_name']) ?>"><?= e($a['original_name']) ?></b>
+                                <span class="mut small"><?= e(Attachment::human($a['size'])) ?> &middot; <?= e($a['user_name'] ?: '-') ?> &middot; <?= e(fmt_dt($a['uploaded_at'])) ?></span>
+                            </div>
+                            <div class="bk-acts">
+                                <?php if ($canPrev): ?>
+                                    <button type="button" class="btn sm" data-bk-open data-kind="<?= e($kind) ?>" data-src="<?= $prevUrl ?>" data-dl="<?= $dlUrl ?>" data-name="<?= e($a['original_name']) ?>"><?= icon('file') ?> Pratinjau</button>
+                                <?php endif; ?>
+                                <?php if (!empty($can['downloadBukti'])): ?>
+                                    <a class="btn sm" href="<?= $dlUrl ?>"><?= icon('down') ?> Unduh</a>
+                                <?php endif; ?>
+                                <?php if ($canDeleteAtt): ?>
+                                    <form method="POST" action="<?= e(url('documents/bukti/delete')) ?>" style="display:inline"
+                                          data-confirm-title="Hapus bukti tanda tangan?"
+                                          data-confirm-message="Berkas bukti yang dihapus tidak dapat dikembalikan."
+                                          data-confirm-ok="Ya, hapus"
+                                          data-confirm-tone="danger">
+                                        <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $a['id'] ?>">
+                                        <button type="submit" class="btn sm d">Hapus</button>
+                                    </form>
+                                <?php endif; ?>
+                            </div>
+                        </li>
+                    <?php endforeach; ?>
+                    </ul>
                 <?php else: ?>
                     <p class="mut small" style="margin:0">Belum ada bukti tanda tangan yang diunggah.</p>
                 <?php endif; ?>
@@ -331,4 +343,69 @@ $accept = '.' . implode(',.', Attachment::allowedExt());
         </div>
     </form>
 </dialog>
+<?php endif; ?>
+
+<?php if ($attachments && !empty($can['downloadBukti'])): ?>
+<dialog id="bk-dialog" class="modal bk-modal" aria-labelledby="bk-title" closedby="any">
+    <div class="modal-h">
+        <h1 id="bk-title">Pratinjau bukti</h1>
+        <button type="button" class="modal-x" id="bk-close" aria-label="Tutup">&times;</button>
+    </div>
+    <div class="bk-stage" id="bk-stage"></div>
+    <div class="modal-f bk-foot">
+        <span class="mut small" id="bk-count"></span>
+        <span class="grow"></span>
+        <button type="button" class="btn sm" id="bk-prev"><?= icon('back') ?> Sebelumnya</button>
+        <button type="button" class="btn sm" id="bk-next">Berikutnya <?= icon('next') ?></button>
+        <a class="btn sm" id="bk-tab" href="#" target="_blank" rel="noopener"><?= icon('next') ?> Tab baru</a>
+        <a class="btn sm p" id="bk-dl" href="#"><?= icon('down') ?> Unduh</a>
+    </div>
+</dialog>
+<script>
+(function () {
+    var dlg = document.getElementById('bk-dialog');
+    if (!dlg) { return; }
+    var seen = {}, items = [];
+    document.querySelectorAll('button.btn[data-bk-open]').forEach(function (b) {
+        items.push({ src: b.dataset.src, dl: b.dataset.dl, name: b.dataset.name, kind: b.dataset.kind });
+    });
+    var stage = document.getElementById('bk-stage'), title = document.getElementById('bk-title'),
+        count = document.getElementById('bk-count'), dl = document.getElementById('bk-dl'),
+        tab = document.getElementById('bk-tab'), prev = document.getElementById('bk-prev'), next = document.getElementById('bk-next');
+    var cur = 0;
+
+    function show(i) {
+        if (!items.length) { return; }
+        cur = (i + items.length) % items.length;
+        var it = items[cur];
+        stage.textContent = '';
+        var el;
+        if (it.kind === 'image') { el = document.createElement('img'); el.alt = it.name; }
+        else { el = document.createElement('iframe'); el.title = it.name; }
+        el.src = it.src;
+        stage.appendChild(el);
+        title.textContent = it.name;
+        count.textContent = (cur + 1) + ' dari ' + items.length;
+        dl.href = it.dl; tab.href = it.src;
+        prev.hidden = next.hidden = items.length < 2;
+    }
+    document.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-bk-open]');
+        if (!b) { return; }
+        var idx = 0;
+        for (var k = 0; k < items.length; k++) { if (items[k].src === b.dataset.src) { idx = k; break; } }
+        show(idx);
+        dlg.showModal();
+    });
+    prev.addEventListener('click', function () { show(cur - 1); });
+    next.addEventListener('click', function () { show(cur + 1); });
+    document.getElementById('bk-close').addEventListener('click', function () { dlg.close(); });
+    dlg.addEventListener('close', function () { stage.textContent = ''; });
+    dlg.addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowLeft') { show(cur - 1); } else if (e.key === 'ArrowRight') { show(cur + 1); }
+    });
+    // Klik di luar kotak menutup dialog (fallback untuk browser tanpa closedby).
+    dlg.addEventListener('click', function (e) { if (e.target === dlg) { dlg.close(); } });
+})();
+</script>
 <?php endif; ?>

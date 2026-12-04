@@ -4,6 +4,14 @@ $c = function ($k) use ($counts) { return isset($counts[$k]) ? $counts[$k] : 0; 
 $names = ['admin' => 'Dashboard Admin', 'dev' => 'Dashboard Developer'];
 $heading = isset($names[$mode]) ? $names[$mode] : 'Dashboard';
 $without = isset($tanpaBukti) ? (int) $tanpaBukti : 0;
+$bulan = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+$monthLabel = $bulan[$monthNum - 1] . ' ' . $monthYear;
+$statusUrl = function ($status) { return e(url('documents', ['status' => $status])); };
+$cards = [
+    'PO'  => ['label' => 'Purchase Order', 'short' => 'PO'],
+    'PRP' => ['label' => 'Proposal', 'short' => 'Proposal'],
+];
+$chipLabels = ['draft' => 'Draft', 'terbit' => 'Terbit', 'closed' => 'Selesai', 'batal' => 'Batal'];
 ?>
 <div class="page-h">
     <div>
@@ -11,49 +19,65 @@ $without = isset($tanpaBukti) ? (int) $tanpaBukti : 0;
         <p class="sub"><?= $mode === 'dev' ? 'Semua departemen' : e($u['dept_name']) ?></p>
     </div>
     <div class="acts">
+        <a class="btn" href="<?= e(url('panduan')) ?>"><?= icon('book') ?> Panduan</a>
         <?php if (Policy::create($u)): ?><a class="btn p" href="<?= e(url('documents/create')) ?>"><?= icon('plus') ?> Dokumen baru</a><?php endif; ?>
     </div>
 </div>
 
-<p class="flow-hint">Alur: <b>Draft</b> &rarr; <b>Terbit</b> (nomor dibuat, PDF dicetak &amp; ditandatangani) &rarr; unggah bukti tanda tangan &rarr; <b>Selesai</b>. <a href="<?= e(url('panduan')) ?>">Baca panduan lengkap</a></p>
-
-<div class="kpis">
-    <div class="kpi"><span class="ico"><?= icon('edit') ?></span><div><b><?= $c('draft') ?></b><span>Draft</span></div></div>
-    <div class="kpi <?= $c('terbit') ? 'warn' : '' ?>"><span class="ico"><?= icon('clock') ?></span><div><b><?= $c('terbit') ?></b><span>Terbit, menunggu bukti</span></div></div>
-    <div class="kpi ok"><span class="ico"><?= icon('check') ?></span><div><b><?= $c('closed') ?></b><span>Selesai</span></div></div>
-    <div class="kpi <?= $c('batal') ? 'bad' : '' ?>"><span class="ico"><?= icon('alert') ?></span><div><b><?= $c('batal') ?></b><span>Batal</span></div></div>
-</div>
-
 <?php if ($without > 0): ?>
-    <div class="flash err" role="status">
+    <a class="dash-alert" href="<?= e(url('documents', ['status' => 'terbit', 'bukti' => 'belum'])) ?>">
         <?= icon('alert') ?>
-        <div><b><?= $without ?> dokumen terbit belum ada bukti tanda tangan.</b>
-            <a href="<?= e(url('documents', ['status' => 'terbit', 'bukti' => 'belum'])) ?>">Lihat daftar</a>
-        </div>
-    </div>
+        <span><b><?= $without ?> dokumen terbit</b> belum ada bukti tanda tangan</span>
+        <span class="go">Lihat <?= icon('next') ?></span>
+    </a>
 <?php endif; ?>
 
-<?php if ($mode === 'admin'): ?>
-    <div class="cols">
-        <section class="card flush">
-            <div class="card-h"><h2>Perlu ditindak</h2><span class="mut small"><?= (int) $todoTotal ?> dokumen</span></div>
-            <div class="card-b"><?php partial('documents/_table', ['docs' => $todo]); ?></div>
-            <?= $todoPager ?>
-        </section>
-        <section class="card flush">
-            <div class="card-h"><h2>Dokumen terbaru</h2><a class="small" href="<?= e(url('documents')) ?>">Lihat semua</a></div>
-            <div class="card-b"><?php partial('documents/_compact', ['docs' => $recent]); ?></div>
-        </section>
-    </div>
-<?php else: ?>
-    <div class="cols">
-        <section class="card flush">
-            <div class="card-h"><h2>Dokumen terbaru</h2><a class="small" href="<?= e(url('documents')) ?>">Lihat semua</a></div>
-            <div class="card-b"><?php partial('documents/_table', ['docs' => $recentDocs]); ?></div>
-        </section>
-        <section class="card flush">
-            <div class="card-h"><h2>Aktivitas terbaru</h2><a class="small" href="<?= e(url('activity')) ?>">Buka log</a></div>
-            <div class="card-b"><?php partial('_logs', ['logs' => $recent]); ?></div>
-        </section>
+<h2 class="dash-h">Bulan ini <span class="mut"><?= e($monthLabel) ?></span></h2>
+<div class="sums">
+    <?php foreach ($cards as $type => $cd):
+        $m = $month[$type];
+        $mainUrl = e(url('documents', ['type' => $type, 'month' => $monthKey]));
+    ?>
+        <div class="sum">
+            <a class="sum-main" href="<?= $mainUrl ?>">
+                <span class="sum-label"><?= e($cd['label']) ?></span>
+                <b class="sum-num"><?= (int) $m['total'] ?></b>
+                <span class="sum-sub">
+                    <?php if ($m['prev'] > 0 || $m['total'] > 0): ?>Bulan lalu: <?= (int) $m['prev'] ?><?php else: ?>Belum ada bulan ini<?php endif; ?>
+                </span>
+                <span class="sum-go">Lihat dokumen <?= icon('next') ?></span>
+            </a>
+            <?php if ($m['status']): ?>
+                <div class="sum-chips">
+                    <?php foreach ($chipLabels as $st => $lbl): if (empty($m['status'][$st])) { continue; } ?>
+                        <a class="t t-<?= e($st) ?>" href="<?= e(url('documents', ['type' => $type, 'month' => $monthKey, 'status' => $st])) ?>"><?= (int) $m['status'][$st] ?> <?= e($lbl) ?></a>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+        </div>
+    <?php endforeach; ?>
+</div>
+
+<h2 class="dash-h">Status dokumen <span class="mut">Semua waktu</span></h2>
+<div class="kpis">
+    <a class="kpi" href="<?= $statusUrl('draft') ?>"><span class="ico"><?= icon('edit') ?></span><div><b><?= $c('draft') ?></b><span>Draft</span></div></a>
+    <a class="kpi <?= $c('terbit') ? 'warn' : '' ?>" href="<?= $statusUrl('terbit') ?>"><span class="ico"><?= icon('clock') ?></span><div><b><?= $c('terbit') ?></b><span>Menunggu bukti</span></div></a>
+    <a class="kpi ok" href="<?= $statusUrl('closed') ?>"><span class="ico"><?= icon('check') ?></span><div><b><?= $c('closed') ?></b><span>Selesai</span></div></a>
+    <a class="kpi <?= $c('batal') ? 'bad' : '' ?>" href="<?= $statusUrl('batal') ?>"><span class="ico"><?= icon('alert') ?></span><div><b><?= $c('batal') ?></b><span>Batal</span></div></a>
+</div>
+
+<?php if ($mode === 'dev' && $depts): ?>
+    <h2 class="dash-h">Per departemen <span class="mut"><?= e($monthLabel) ?></span></h2>
+    <div class="dgrid">
+        <?php foreach ($depts as $dp): ?>
+            <a class="dtile" href="<?= e(url('documents', ['dept' => $dp['id'], 'month' => $monthKey])) ?>">
+                <span class="dtile-h"><span class="dcode"><?= e($dp['code']) ?></span><span class="dtile-name"><?= e($dp['name']) ?></span></span>
+                <span class="dtile-nums">
+                    <span><b><?= (int) $dp['po'] ?></b> PO</span>
+                    <span><b><?= (int) $dp['prp'] ?></b> Proposal</span>
+                </span>
+                <?php if ((int) $dp['tanpa_bukti'] > 0): ?><span class="dtile-warn"><?= (int) $dp['tanpa_bukti'] ?> belum ada bukti</span><?php endif; ?>
+            </a>
+        <?php endforeach; ?>
     </div>
 <?php endif; ?>

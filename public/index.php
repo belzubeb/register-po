@@ -23,6 +23,7 @@ $routes = [
     'documents/download:GET'    => ['documents_download', false],
     'documents/bukti/upload:POST'   => ['documents_bukti_upload', false],
     'documents/bukti/download:GET'  => ['documents_bukti_download', false],
+    'documents/bukti/preview:GET'   => ['documents_bukti_preview', false],
     'documents/bukti/delete:POST'   => ['documents_bukti_delete', false],
     'panduan:GET'          => ['panduan_index', false],
     'activity:GET'         => ['activity_index', false],
