@@ -6,7 +6,7 @@ $isBatal = $d['status'] === 'batal';
 $canDeleteAtt = $can['hapusBukti'] && !($d['status'] === 'closed' && $attach <= 1);
 $accept = '.' . implode(',.', Attachment::allowedExt());
 ?>
-<a class="back" href="<?= e(url('documents')) ?>">&larr; Kembali ke daftar</a>
+<a class="back btn sm" href="<?= e(url('documents')) ?>"><?= icon('back') ?> Kembali ke daftar</a>
 
 <div class="page-h">
     <div>

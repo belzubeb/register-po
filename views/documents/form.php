@@ -16,7 +16,7 @@ $w5d = $d ? Document::w5($d) : [];
 $action = $d ? url('documents/update') : url('documents/store');
 $backUrl = $d ? url('documents/show', ['id' => $d['id']]) : url('documents');
 ?>
-<a class="back" href="<?= e($backUrl) ?>">&larr; Kembali</a>
+<a class="back btn sm" href="<?= e($backUrl) ?>"><?= icon('back') ?> Kembali</a>
 <div class="page-h">
     <div>
         <h1><?= $d ? 'Ubah ' . e(Document::displayNumber($d)) : 'Dokumen baru' ?></h1>

@@ -221,13 +221,20 @@ if (!$isPO) {
     .prp tr.gap2 td { height: 8px; font-size: 0; line-height: 0; }
     .prp td.wl { padding: 5px 0 5px 3px; vertical-align: top; }
     .prp td.wv { padding: 5px 3px 5px 0; vertical-align: top; }
-    /* What/Why/Who/When/Where/How disusun ke kanan: 3 kolom per baris */
-    .prp table.w5 { width: 100%; border-collapse: collapse; table-layout: fixed; }
-    .prp table.w5 td { width: 33.33%; padding: 5px 10px 5px 3px; vertical-align: top; font-size: 11.5px; line-height: 1.3; }
+    /* W5: Adaptive layout */
+    .prp .w5-container { width: 100%; text-align: center; }
+    /* Vertical (stacked): 2 kolom, kolom label dikunci lebarnya supaya nilai menempel setelah label */
+    .prp table.w5-vert { width: 62%; margin: 0 auto; border-collapse: collapse; text-align: left; table-layout: fixed; }
+    .prp table.w5-vert td { padding: 3px 5px; vertical-align: top; font-size: 11.5px; line-height: 1.2; }
+    .prp table.w5-vert td.w5l { width: 55px; white-space: nowrap; font-weight: bold; }
+    .prp .w5l { font-weight: bold; }
+    /* Horizontal (cols): 3 columns, full width */
+    .prp table.w5-horz { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    .prp table.w5-horz td { width: 33.33%; padding: 5px 10px 5px 3px; vertical-align: top; font-size: 11.5px; line-height: 1.3; }
     .prp td.cls { padding-top: 4px; padding-bottom: 2px; }
     /* Blok isi proposal (What/Why/... + isi WYSIWYG) dijadikan satu grup dan diletakkan di tengah
        area antara tabel atas dan footer. Kalau isinya panjang, sel memanjang dan footer ikut turun. */
-    .prp tr.content-row td.content-cell { height: 585px; vertical-align: middle; padding: 0; }
+    .prp tr.content-row td.content-cell { height: middle; vertical-align: middle; padding: 0; }
     .prp .content-inset { margin-top: 14px; padding-left: 10.39%; padding-right: 9.52%; }
     .prp tr.bottom-row td { vertical-align: bottom; padding-bottom: 12px; }
     /* Tabel barang (isi editor) dibuat mirip tabel di Excel: header abu-abu tebal, garis tipis, isi rata tengah */
@@ -346,17 +353,33 @@ if (!$isPO) {
 <tr class="rh"><td colspan="12" class="bx nr nbm dec">[<?= $pOk ?>]&nbsp;&nbsp;OK</td></tr>
 <tr class="rh"><td colspan="3" rowspan="2" class="bx ctr nl"><b>SUBJECT</b></td><td colspan="11" rowspan="2" class="bx ctr"><div class="subj <?= $pSubjCls ?>"><?= e($d['subject']) ?></div></td><td colspan="12" class="bx nr nt nbm dec">[<?= $pNo ?>]&nbsp;&nbsp;NO</td></tr>
 <tr class="rh"><td colspan="12" class="bx nr nt dec">[&nbsp;&nbsp;]&nbsp;&nbsp;POSTPONE</td></tr>
+<?php
+    $bodyTrCount = preg_match_all('/<tr\b/i', $bodyHtml);
+    $itemRows = max(0, $bodyTrCount - 1);
+    $useHorz = ($itemRows >= 5); // Threshold: 5+ item rows = horizontal
+?>
 <tr class="content-row"><td colspan="26" class="nn content-cell">
-    <table class="w5">
-    <?php foreach ($wGrid as $gRow): ?>
-        <tr>
-        <?php foreach ($gRow as $wItem): ?>
-            <td><span class="w5l"><?= e($wItem['label']) ?> :</span> <?= $wItem['html'] ?></td>
+    <div class="w5-container">
+    <?php if ($useHorz): ?>
+        <table class="w5-horz">
+        <?php foreach ($wGrid as $gRow): ?>
+            <tr>
+            <?php foreach ($gRow as $wItem): ?>
+                <td><span class="w5l"><?= e($wItem['label']) ?> :</span> <?= $wItem['html'] ?></td>
+            <?php endforeach; ?>
+            <?php for ($wc = count($gRow); $wc < $wCols; $wc++): ?><td></td><?php endfor; ?>
+            </tr>
         <?php endforeach; ?>
-        <?php for ($wc = count($gRow); $wc < $wCols; $wc++): ?><td></td><?php endfor; ?>
-        </tr>
-    <?php endforeach; ?>
-    </table>
+        </table>
+    <?php else: ?>
+        <table class="w5-vert">
+            <colgroup><col style="width:55px"><col></colgroup>
+        <?php foreach ($wRows as $wItem): ?>
+            <tr><td class="w5l"><?= e($wItem['label']) ?> :</td><td><?= $wItem['html'] ?></td></tr>
+        <?php endforeach; ?>
+        </table>
+    <?php endif; ?>
+    </div>
     <div class="content-inset"><div class="wys"><?= $bodyHtml ?></div></div>
 </td></tr>
 <tr class="gap2"><td colspan="26" class="nn"></td></tr>

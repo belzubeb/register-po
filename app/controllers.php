@@ -85,14 +85,14 @@ function pager_html($total, $page, $per, $route, $params, $key = 'page')
     sort($nums);
 
     $h = '<nav class="pager" aria-label="Halaman">';
-    $h .= $page > 1 ? '<a href="' . $href($page - 1) . '" rel="prev">&larr; Sebelumnya</a>' : '<span class="off">&larr; Sebelumnya</span>';
+    $h .= $page > 1 ? '<a class="btn sm" href="' . $href($page - 1) . '" rel="prev">' . icon('back') . ' Sebelumnya</a>' : '<span class="off">' . icon('back') . ' Sebelumnya</span>';
     $prev = 0;
     foreach ($nums as $n) {
         if ($n - $prev > 1) { $h .= '<span class="gap">&hellip;</span>'; }
         $h .= $n === $page ? '<span class="on" aria-current="page">' . $n . '</span>' : '<a href="' . $href($n) . '">' . $n . '</a>';
         $prev = $n;
     }
-    $h .= $page < $pages ? '<a href="' . $href($page + 1) . '" rel="next">Berikutnya &rarr;</a>' : '<span class="off">Berikutnya &rarr;</span>';
+    $h .= $page < $pages ? '<a class="btn sm" href="' . $href($page + 1) . '" rel="next">Berikutnya ' . icon('next') . '</a>' : '<span class="off">Berikutnya ' . icon('next') . '</span>';
     $h .= '<span class="info">' . (int) $total . ' data</span></nav>';
     return $h;
 }
