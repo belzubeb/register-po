@@ -67,12 +67,15 @@ if (!$isPO) {
             if (!$h && preg_match('/^\d+(\.\d+)?$/', trim($img->getAttribute('height')))) { $h = (float) $img->getAttribute('height'); }
             if (!$w || !$h) {
                 $src = (string) $img->getAttribute('src');
-                $pos = strpos($src, 'base64,');
-                $info = $pos !== false ? @getimagesizefromstring((string) base64_decode(substr($src, $pos + 7))) : false;
-                if ($info && $info[0] > 0 && $info[1] > 0) {
-                    if (!$w && !$h) { $w = $info[0]; $h = $info[1]; }
-                    elseif (!$w) { $w = $h * $info[0] / $info[1]; }
-                    else { $h = $w * $info[1] / $info[0]; }
+                $commaPos = strpos($src, ',');
+                if ($commaPos !== false) {
+                    $payload = substr($src, $commaPos + 1);
+                    $info = @getimagesizefromstring((string) base64_decode($payload));
+                    if ($info && $info[0] > 0 && $info[1] > 0) {
+                        if (!$w && !$h) { $w = $info[0]; $h = $info[1]; }
+                        elseif (!$w) { $w = $h * $info[0] / $info[1]; }
+                        else { $h = $w * $info[1] / $info[0]; }
+                    }
                 }
             }
             if (!$w || !$h) { continue; }
@@ -115,7 +118,8 @@ if (!$isPO) {
 <style>
     /* Dompdf: kop surat berulang di setiap halaman lewat elemen fixed yang ditaruh di margin atas. */
     @page { size: A4 portrait; margin: <?= $pageMargin ?>; }
-    body { font-family: DejaVu Sans, Arial, sans-serif; font-size: 10.5px; color: #000; }
+    body { font-family: DejaVu Sans, Arial, sans-serif; font-size: 10.5px; color: #000; height: 100%; margin: 0; }
+    html { height: 100%; }
     #kop { <?= $isPrint ? 'margin: 0 0 8px;' : 'position: fixed; top: -135px; left: 0; right: 0;' ?> }
     #kop img { <?= $isPrint ? 'width: 100%;' : 'width: 725px;' ?> }
     table { border-collapse: collapse; width: 100%; }
@@ -153,9 +157,9 @@ if (!$isPO) {
     @media print { .bar { display: none; } }
 
     /* ===== PROPOSAL: mengikuti template Excel (grid 26 kolom B..AA, A4 portrait, 1 lembar) ===== */
-    .prp { font-family: Arial, Helvetica, sans-serif; font-size: 11.5px; color: #000; }
-    .prp .frame { border: 2px solid #000; }
-    .prp table.g { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    .prp { font-family: Arial, Helvetica, sans-serif; font-size: 11.5px; color: #000; position: absolute; top: 0; bottom: 0; left: 0; right: 0; }
+    .prp .frame { border: 2px solid #000; width: 100%; height: 100%; box-sizing: border-box; }
+    .prp table.g { width: 100%; border-collapse: collapse; table-layout: fixed; height: 100%; }
     .prp td { padding: 0 3px; vertical-align: middle; font-size: 11.5px; line-height: 1.25; text-align: left; }
     .prp tr.sz td { padding: 0; border: 0; height: 0; font-size: 0; line-height: 0; }
     .prp tr.rh td { height: 24px; }
@@ -179,6 +183,10 @@ if (!$isPO) {
     .prp td.wl { padding: 5px 0 5px 3px; vertical-align: top; }
     .prp td.wv { padding: 5px 3px 5px 0; vertical-align: top; }
     .prp td.cls { padding-top: 4px; padding-bottom: 2px; }
+    .prp tr.flex-spacer td { height: 100%; vertical-align: top; }
+    /* Spacer fleksibel di tengah supaya teks "Demikian..." terdorong ke bawah tapi kotaknya tetap penuh satu halaman A4 */
+    .prp tr.flex-spacer td { height: auto; }
+    .prp tr.bottom-row td { vertical-align: bottom; padding-bottom: 12px; }
     /* Tabel barang (isi editor) dibuat mirip tabel di Excel: header abu-abu tebal, garis tipis, isi rata tengah */
     .prp .wys { font-size: 11px; line-height: 1.3; word-wrap: break-word; }
     .prp .wys p { margin: 0 0 4px; }
@@ -287,9 +295,9 @@ if (!$isPO) {
 <tr><td class="nn"></td><td colspan="2" class="nn wl"><?= $wLab ?> :</td><td colspan="23" class="nn wv"><?= $wHtml ?></td></tr>
 <?php endforeach; ?>
 <tr class="gap"><td colspan="26" class="nn"></td></tr>
-<tr><td colspan="3" class="nn"></td><td colspan="22" class="nn"><div class="wys"><?= $bodyHtml ?></div></td><td colspan="1" class="nn"></td></tr>
+<tr class="flex-spacer"><td colspan="3" class="nn"></td><td colspan="22" class="nn" style="height:100%"><div class="wys"><?= $bodyHtml ?></div></td><td colspan="1" class="nn"></td></tr>
 <tr class="gap2"><td colspan="26" class="nn"></td></tr>
-<tr><td colspan="1" class="nn"></td><td colspan="25" class="nn cls">Demikian Proposal ini kami sampaikan , atas perhatian dan kerjasamanya kami ucapkan terima kasih</td></tr>
+<tr class="bottom-row"><td colspan="1" class="nn"></td><td colspan="25" class="nn cls" style="padding-bottom: 20px;">Demikian Proposal ini kami sampaikan , atas perhatian dan kerjasamanya kami ucapkan terima kasih</td></tr>
 <tr class="gap2"><td colspan="26" class="nn"></td></tr>
 </table>
 </div>

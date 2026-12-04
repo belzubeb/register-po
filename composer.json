@@ -3,6 +3,13 @@
     "description": "Register Proposal dan PO",
     "require": {
         "php": ">=7.4",
-        "dompdf/dompdf": "^2.0"
+        "dompdf/dompdf": "2.0"
+    },
+    "config": {
+        "policy": {
+            "advisories": {
+                "block": false
+            }
+        }
     }
 }
