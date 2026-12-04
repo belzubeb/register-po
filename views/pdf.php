@@ -225,9 +225,10 @@ if (!$isPO) {
     .prp table.w5 { width: 100%; border-collapse: collapse; table-layout: fixed; }
     .prp table.w5 td { width: 33.33%; padding: 5px 10px 5px 3px; vertical-align: top; font-size: 11.5px; line-height: 1.3; }
     .prp td.cls { padding-top: 4px; padding-bottom: 2px; }
-    /* Area isi proposal: tinggi tetap supaya footer tetap di bawah, isi di tengah secara vertikal.
-       Kalau isi lebih panjang dari area ini, sel otomatis memanjang dan footer ikut turun. */
-    .prp tr.body-row td.body-cell { height: 515px; vertical-align: middle; padding-top: 0; padding-bottom: 0; }
+    /* Blok isi proposal (What/Why/... + isi WYSIWYG) dijadikan satu grup dan diletakkan di tengah
+       area antara tabel atas dan footer. Kalau isinya panjang, sel memanjang dan footer ikut turun. */
+    .prp tr.content-row td.content-cell { height: 585px; vertical-align: middle; padding: 0; }
+    .prp .content-inset { margin-top: 14px; padding-left: 10.39%; padding-right: 9.52%; }
     .prp tr.bottom-row td { vertical-align: bottom; padding-bottom: 12px; }
     /* Tabel barang (isi editor) dibuat mirip tabel di Excel: header abu-abu tebal, garis tipis, isi rata tengah */
     .prp .wys { font-size: 11px; line-height: 1.3; word-wrap: break-word; }
@@ -345,19 +346,19 @@ if (!$isPO) {
 <tr class="rh"><td colspan="12" class="bx nr nbm dec">[<?= $pOk ?>]&nbsp;&nbsp;OK</td></tr>
 <tr class="rh"><td colspan="3" rowspan="2" class="bx ctr nl"><b>SUBJECT</b></td><td colspan="11" rowspan="2" class="bx ctr"><div class="subj <?= $pSubjCls ?>"><?= e($d['subject']) ?></div></td><td colspan="12" class="bx nr nt nbm dec">[<?= $pNo ?>]&nbsp;&nbsp;NO</td></tr>
 <tr class="rh"><td colspan="12" class="bx nr nt dec">[&nbsp;&nbsp;]&nbsp;&nbsp;POSTPONE</td></tr>
-<tr class="gap"><td colspan="26" class="nn"></td></tr>
-<?php foreach ($wGrid as $gRow): ?>
-<tr><td colspan="26" class="nn" style="padding:0">
-    <table class="w5"><tr>
-    <?php foreach ($gRow as $wItem): ?>
-        <td><span class="w5l"><?= e($wItem['label']) ?> :</span> <?= $wItem['html'] ?></td>
+<tr class="content-row"><td colspan="26" class="nn content-cell">
+    <table class="w5">
+    <?php foreach ($wGrid as $gRow): ?>
+        <tr>
+        <?php foreach ($gRow as $wItem): ?>
+            <td><span class="w5l"><?= e($wItem['label']) ?> :</span> <?= $wItem['html'] ?></td>
+        <?php endforeach; ?>
+        <?php for ($wc = count($gRow); $wc < $wCols; $wc++): ?><td></td><?php endfor; ?>
+        </tr>
     <?php endforeach; ?>
-    <?php for ($wc = count($gRow); $wc < $wCols; $wc++): ?><td></td><?php endfor; ?>
-    </tr></table>
+    </table>
+    <div class="content-inset"><div class="wys"><?= $bodyHtml ?></div></div>
 </td></tr>
-<?php endforeach; ?>
-<tr class="gap"><td colspan="26" class="nn"></td></tr>
-<tr class="body-row"><td colspan="2" class="nn"></td><td colspan="21" class="nn body-cell"><div class="wys"><?= $bodyHtml ?></div></td><td colspan="3" class="nn"></td></tr>
 <tr class="gap2"><td colspan="26" class="nn"></td></tr>
 <?php if ($ppnPercent > 0 || $taxInvoice !== ''): ?>
 <tr><td colspan="2" class="nn"></td><td colspan="21" class="nn" style="padding:2px 3px 6px;font-size:10px">
