@@ -113,8 +113,11 @@ if (!$isPO) {
             if ($ln2 !== null) { $ln = $ln2; }
             $lines[] = '- ' . e($ln);
         }
-        $wRows[$wLab] = $lines ? implode('<br>', $lines) : '&nbsp;';
+        $wRows[] = ['label' => $wLab, 'html' => $lines ? implode('<br>', $lines) : '&nbsp;'];
     }
+    // Disusun ke kanan: 3 kolom per baris (What | Why | Who, lalu When | Where | How)
+    $wGrid = array_chunk($wRows, 3);
+    $wCols = 3;
 }
 ?>
 <!DOCTYPE html>
@@ -218,6 +221,9 @@ if (!$isPO) {
     .prp tr.gap2 td { height: 8px; font-size: 0; line-height: 0; }
     .prp td.wl { padding: 5px 0 5px 3px; vertical-align: top; }
     .prp td.wv { padding: 5px 3px 5px 0; vertical-align: top; }
+    /* What/Why/Who/When/Where/How disusun ke kanan: 3 kolom per baris */
+    .prp table.w5 { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    .prp table.w5 td { width: 33.33%; padding: 5px 10px 5px 3px; vertical-align: top; font-size: 11.5px; line-height: 1.3; }
     .prp td.cls { padding-top: 4px; padding-bottom: 2px; }
     .prp tr.flex-spacer td { height: 100%; vertical-align: top; }
     /* Spacer fleksibel di tengah supaya teks "Demikian..." terdorong ke bawah tapi kotaknya tetap penuh satu halaman A4 */
@@ -340,20 +346,27 @@ if (!$isPO) {
 <tr class="rh"><td colspan="3" rowspan="2" class="bx ctr nl"><b>SUBJECT</b></td><td colspan="11" rowspan="2" class="bx ctr"><div class="subj <?= $pSubjCls ?>"><?= e($d['subject']) ?></div></td><td colspan="12" class="bx nr nt nbm dec">[<?= $pNo ?>]&nbsp;&nbsp;NO</td></tr>
 <tr class="rh"><td colspan="12" class="bx nr nt dec">[&nbsp;&nbsp;]&nbsp;&nbsp;POSTPONE</td></tr>
 <tr class="gap"><td colspan="26" class="nn"></td></tr>
-<?php foreach ($wRows as $wLab => $wHtml): ?>
-<tr><td colspan="2" class="nn"></td><td colspan="2" class="nn wl"><?= $wLab ?> :</td><td colspan="22" class="nn wv"><?= $wHtml ?></td></tr>
+<?php foreach ($wGrid as $gRow): ?>
+<tr><td colspan="26" class="nn" style="padding:0">
+    <table class="w5"><tr>
+    <?php foreach ($gRow as $wItem): ?>
+        <td><span class="w5l"><?= e($wItem['label']) ?> :</span> <?= $wItem['html'] ?></td>
+    <?php endforeach; ?>
+    <?php for ($wc = count($gRow); $wc < $wCols; $wc++): ?><td></td><?php endfor; ?>
+    </tr></table>
+</td></tr>
 <?php endforeach; ?>
 <tr class="gap"><td colspan="26" class="nn"></td></tr>
-<tr class="flex-spacer"><td colspan="3" class="nn"></td><td colspan="22" class="nn" style="height:100%"><div class="wys"><?= $bodyHtml ?></div></td><td colspan="1" class="nn"></td></tr>
+<tr class="flex-spacer"><td colspan="2" class="nn"></td><td colspan="21" class="nn" style="height:100%"><div class="wys"><?= $bodyHtml ?></div></td><td colspan="3" class="nn"></td></tr>
 <tr class="gap2"><td colspan="26" class="nn"></td></tr>
 <?php if ($ppnPercent > 0 || $taxInvoice !== ''): ?>
-<tr><td colspan="3" class="nn"></td><td colspan="22" class="nn" style="padding:2px 3px 6px;font-size:10px">
+<tr><td colspan="2" class="nn"></td><td colspan="21" class="nn" style="padding:2px 3px 6px;font-size:10px">
     <?php if ($ppnPercent > 0): ?>PPN : <?= e(num($ppnPercent)) ?>%<?php endif; ?>
     <?php if ($ppnPercent > 0 && $taxInvoice !== ''): ?>&nbsp;&nbsp;|&nbsp;&nbsp;<?php endif; ?>
     <?php if ($taxInvoice !== ''): ?>Faktur Pajak : <?= e($taxInvoice) ?><?php endif; ?>
-</td><td colspan="1" class="nn"></td></tr>
+</td><td colspan="3" class="nn"></td></tr>
 <?php endif; ?>
-<tr class="bottom-row"><td colspan="1" class="nn"></td><td colspan="25" class="nn cls" style="padding-bottom: 20px;">Demikian Proposal ini kami sampaikan , atas perhatian dan kerjasamanya kami ucapkan terima kasih</td></tr>
+<tr class="bottom-row"><td colspan="2" class="nn"></td><td colspan="21" class="nn cls" style="padding-bottom: 20px;">Demikian Proposal ini kami sampaikan , atas perhatian dan kerjasamanya kami ucapkan terima kasih</td><td colspan="3" class="nn"></td></tr>
 <tr class="gap2"><td colspan="26" class="nn"></td></tr>
 </table>
 </div>
