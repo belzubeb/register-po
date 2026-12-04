@@ -203,6 +203,20 @@ class Attachment
         return (int) $id;
     }
 
+    /** Jenis yang aman ditampilkan langsung di browser. */
+    const PREVIEW_MIME = ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'];
+
+    /** 'pdf' | 'image' | 'file' - dipakai tampilan untuk memilih ikon dan tombol pratinjau. */
+    public static function kind($att)
+    {
+        $m = strtolower((string) (isset($att['mime']) ? $att['mime'] : ''));
+        if ($m === 'application/pdf') { return 'pdf'; }
+        if (strpos($m, 'image/') === 0 && in_array($m, self::PREVIEW_MIME, true)) { return 'image'; }
+        return 'file';
+    }
+
+    public static function previewable($att) { return self::kind($att) !== 'file'; }
+
     public static function find($id)
     {
         return DB::one(
