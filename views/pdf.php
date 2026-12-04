@@ -168,14 +168,11 @@ if (!$isPO) {
     @media screen {
         html { background: #e9edf3; }
         body {
-            background: #fff; box-sizing: border-box; margin: 16px auto; max-width: 210mm;
+            background: #fff; box-sizing: border-box; margin: 16px auto; max-width: 210mm; height: auto;
             min-height: calc(100vh - 32px); padding: 52px 34px 24px;
             box-shadow: 0 2px 14px rgba(0, 0, 0, .18);
         }
-        .prp {
-            top: 52px !important; bottom: 0; left: 50% !important; right: auto !important;
-            width: 210mm; max-width: 100%; transform: translateX(-50%);
-        }
+        .prp-wrap { width: 100%; }
         .preview-bar {
             display: flex; align-items: center; gap: 10px; position: fixed; top: 0; left: 0; right: 0;
             height: 52px; padding: 0 16px; background: #1f2937; color: #fff; z-index: 50;
@@ -193,6 +190,9 @@ if (!$isPO) {
     <?php endif; ?>
 
     /* ===== PROPOSAL: mengikuti template Excel (grid 26 kolom B..AA, A4 portrait, 1 lembar) ===== */
+    /* Pembungkus setinggi area isi A4 (297mm - margin @page) supaya frame proposal mulai SETELAH kop,
+       tidak menimpa kop saat dirender browser (pratinjau / cetak fallback). */
+    .prp-wrap { position: relative; height: 937px; width: 100%; }
     .prp { font-family: Arial, Helvetica, sans-serif; font-size: 11.5px; color: #000; position: absolute; top: 0; bottom: 0; left: 0; right: 0; }
     .prp .frame { border: 2px solid #000; width: 100%; height: 100%; box-sizing: border-box; }
     .prp table.g { width: 100%; border-collapse: collapse; table-layout: fixed; height: 100%; }
@@ -322,6 +322,7 @@ if (!$isPO) {
 
 <?php else: ?>
 <!-- ======================= PROPOSAL (format mengikuti contoh_format_proposal.xlsx) ======================= -->
+<div class="prp-wrap">
 <div class="prp">
 <div class="frame">
 <table class="g">
@@ -355,6 +356,7 @@ if (!$isPO) {
 <tr class="bottom-row"><td colspan="1" class="nn"></td><td colspan="25" class="nn cls" style="padding-bottom: 20px;">Demikian Proposal ini kami sampaikan , atas perhatian dan kerjasamanya kami ucapkan terima kasih</td></tr>
 <tr class="gap2"><td colspan="26" class="nn"></td></tr>
 </table>
+</div>
 </div>
 </div>
 <?php endif; ?>
