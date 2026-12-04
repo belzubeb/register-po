@@ -31,6 +31,7 @@ $hasFilter = !empty($filters);
                 <?php endforeach; ?>
             </select>
         <?php endif; ?>
+        <input type="month" name="month" value="<?= e(isset($filters['month']) ? $filters['month'] : '') ?>" aria-label="Bulan">
         <?php if ($isDev): ?>
             <select name="dept" aria-label="Departemen">
                 <option value="">Semua dept</option>
