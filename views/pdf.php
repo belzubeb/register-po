@@ -225,9 +225,9 @@ if (!$isPO) {
     .prp table.w5 { width: 100%; border-collapse: collapse; table-layout: fixed; }
     .prp table.w5 td { width: 33.33%; padding: 5px 10px 5px 3px; vertical-align: top; font-size: 11.5px; line-height: 1.3; }
     .prp td.cls { padding-top: 4px; padding-bottom: 2px; }
-    .prp tr.flex-spacer td { height: 100%; vertical-align: top; }
-    /* Spacer fleksibel di tengah supaya teks "Demikian..." terdorong ke bawah tapi kotaknya tetap penuh satu halaman A4 */
-    .prp tr.flex-spacer td { height: auto; }
+    /* Area isi proposal: tinggi tetap supaya footer tetap di bawah, isi di tengah secara vertikal.
+       Kalau isi lebih panjang dari area ini, sel otomatis memanjang dan footer ikut turun. */
+    .prp tr.body-row td.body-cell { height: 515px; vertical-align: middle; padding-top: 0; padding-bottom: 0; }
     .prp tr.bottom-row td { vertical-align: bottom; padding-bottom: 12px; }
     /* Tabel barang (isi editor) dibuat mirip tabel di Excel: header abu-abu tebal, garis tipis, isi rata tengah */
     .prp .wys { font-size: 11px; line-height: 1.3; word-wrap: break-word; }
@@ -357,7 +357,7 @@ if (!$isPO) {
 </td></tr>
 <?php endforeach; ?>
 <tr class="gap"><td colspan="26" class="nn"></td></tr>
-<tr class="flex-spacer"><td colspan="2" class="nn"></td><td colspan="21" class="nn" style="height:100%"><div class="wys"><?= $bodyHtml ?></div></td><td colspan="3" class="nn"></td></tr>
+<tr class="body-row"><td colspan="2" class="nn"></td><td colspan="21" class="nn body-cell"><div class="wys"><?= $bodyHtml ?></div></td><td colspan="3" class="nn"></td></tr>
 <tr class="gap2"><td colspan="26" class="nn"></td></tr>
 <?php if ($ppnPercent > 0 || $taxInvoice !== ''): ?>
 <tr><td colspan="2" class="nn"></td><td colspan="21" class="nn" style="padding:2px 3px 6px;font-size:10px">
@@ -365,6 +365,8 @@ if (!$isPO) {
     <?php if ($ppnPercent > 0 && $taxInvoice !== ''): ?>&nbsp;&nbsp;|&nbsp;&nbsp;<?php endif; ?>
     <?php if ($taxInvoice !== ''): ?>Faktur Pajak : <?= e($taxInvoice) ?><?php endif; ?>
 </td><td colspan="3" class="nn"></td></tr>
+<?php else: ?>
+<tr><td colspan="26" class="nn" style="height:20px;font-size:0;line-height:0"></td></tr>
 <?php endif; ?>
 <tr class="bottom-row"><td colspan="2" class="nn"></td><td colspan="21" class="nn cls" style="padding-bottom: 20px;">Demikian Proposal ini kami sampaikan , atas perhatian dan kerjasamanya kami ucapkan terima kasih</td><td colspan="3" class="nn"></td></tr>
 <tr class="gap2"><td colspan="26" class="nn"></td></tr>
