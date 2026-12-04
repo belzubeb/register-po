@@ -21,12 +21,33 @@ function load_doc($id)
     return $d;
 }
 function post($k, $default = '') { return isset($_POST[$k]) ? $_POST[$k] : $default; }
+/** Normalisasi input uang: "1.000.000" / "Rp 1.000.000" -> "1000000"; "1.000,50" -> "1000.50". */
+function clean_money($v)
+{
+    $v = trim((string) $v);
+    if ($v === '') { return ''; }
+    $v = preg_replace('/[^0-9,.\-]/', '', $v);
+    if (strpos($v, ',') !== false) {
+        $v = str_replace('.', '', $v);
+        $v = str_replace(',', '.', $v);
+    } elseif (preg_match('/^\d{1,3}(\.\d{3})+$/', $v)) {
+        $v = str_replace('.', '', $v);
+    }
+    return $v;
+}
+/** Normalisasi input desimal (qty, persen): koma -> titik. */
+function clean_decimal($v)
+{
+    $v = trim((string) $v);
+    if ($v === '') { return ''; }
+    return str_replace(',', '.', preg_replace('/[^0-9,.\-]/', '', $v));
+}
 /** Peta pesan error -> id kolom, supaya pesan tampil tepat di bawah kolom yang salah. */
 function field_for_error($msg)
 {
     $map = [
         'Dept terkait' => 'related_department_id', 'Subjek wajib' => 'subject', 'Vendor wajib' => 'vendor',
-        'Alamat vendor' => 'vendor_address', 'Tipe bayar' => 'pay_type', 'Diskon' => 'discount',
+        'Alamat vendor' => 'vendor_address', 'Tipe bayar' => 'pay_type', 'Diskon' => 'discount', 'PPN' => 'ppn_percent', 'Faktur pajak' => 'tax_invoice_no',
         'Proposal rujukan' => 'ref_document_id', 'Isi barang proposal' => 'body',
     ];
     foreach ($map as $prefix => $field) {
@@ -64,14 +85,14 @@ function pager_html($total, $page, $per, $route, $params, $key = 'page')
     sort($nums);
 
     $h = '<nav class="pager" aria-label="Halaman">';
-    $h .= $page > 1 ? '<a href="' . $href($page - 1) . '" rel="prev">&larr; Sebelumnya</a>' : '<span class="off">&larr; Sebelumnya</span>';
+    $h .= $page > 1 ? '<a class="btn sm" href="' . $href($page - 1) . '" rel="prev">' . icon('back') . ' Sebelumnya</a>' : '<span class="off">' . icon('back') . ' Sebelumnya</span>';
     $prev = 0;
     foreach ($nums as $n) {
         if ($n - $prev > 1) { $h .= '<span class="gap">&hellip;</span>'; }
         $h .= $n === $page ? '<span class="on" aria-current="page">' . $n . '</span>' : '<a href="' . $href($n) . '">' . $n . '</a>';
         $prev = $n;
     }
-    $h .= $page < $pages ? '<a href="' . $href($page + 1) . '" rel="next">Berikutnya &rarr;</a>' : '<span class="off">Berikutnya &rarr;</span>';
+    $h .= $page < $pages ? '<a class="btn sm" href="' . $href($page + 1) . '" rel="next">Berikutnya ' . icon('next') . '</a>' : '<span class="off">Berikutnya ' . icon('next') . '</span>';
     $h .= '<span class="info">' . (int) $total . ' data</span></nav>';
     return $h;
 }
@@ -299,12 +320,31 @@ function parse_doc_input($type, $deptId)
         if (in_array($pay, ['cash', 'tempo'], true)) { $in['pay_type'] = $pay; } else { $errors[] = 'Tipe bayar tidak valid.'; }
     }
 
+    $in['discount_type'] = post('discount_type', 'amount') === 'percent' ? 'percent' : 'amount';
     $in['discount'] = 0.0;
-    $disc = trim((string) post('discount', ''));
+    $disc = $in['discount_type'] === 'percent' ? clean_decimal(post('discount', '')) : clean_money(post('discount', ''));
     if ($type === 'PO' && $disc !== '') {
-        if (is_numeric($disc) && (float) $disc >= 0) { $in['discount'] = round((float) $disc, 2); }
-        else { $errors[] = 'Diskon harus angka dan tidak boleh negatif.'; }
+        if (is_numeric($disc) && (float) $disc >= 0) {
+            $in['discount'] = round((float) $disc, 2);
+            if ($in['discount_type'] === 'percent' && $in['discount'] > 100) {
+                $errors[] = 'Diskon persen tidak boleh lebih dari 100%.';
+            }
+        } else { $errors[] = 'Diskon harus angka dan tidak boleh negatif.'; }
     }
+
+    $in['ppn_percent'] = 0.0;
+    $ppn = clean_decimal(post('ppn_percent', ''));
+    if ($ppn !== '') {
+        if (is_numeric($ppn) && (float) $ppn >= 0 && (float) $ppn <= 100) {
+            $in['ppn_percent'] = round((float) $ppn, 2);
+        } else {
+            $errors[] = 'PPN harus angka antara 0 sampai 100.';
+        }
+    }
+
+    $inv = trim((string) post('tax_invoice_no', ''));
+    if (mb_strlen($inv) > 60) { $errors[] = 'Faktur pajak maksimal 60 karakter.'; }
+    $in['tax_invoice_no'] = $inv !== '' ? $inv : null;
 
     $in['ref_document_id'] = null;
     $ref = post('ref_document_id', '');
@@ -341,8 +381,8 @@ function parse_doc_input($type, $deptId)
     $raw = ($type === 'PO' && isset($_POST['items']) && is_array($_POST['items'])) ? $_POST['items'] : [];
     foreach ($raw as $it) {
         $name = isset($it['name']) ? trim((string) $it['name']) : '';
-        $qty = isset($it['qty']) ? $it['qty'] : '';
-        $price = isset($it['price']) ? $it['price'] : '';
+        $qty = isset($it['qty']) ? clean_decimal($it['qty']) : '';
+        $price = isset($it['price']) ? clean_money($it['price']) : '';
         $unit = isset($it['unit']) ? trim((string) $it['unit']) : '';
         if ($name === '') {
             if (is_numeric($price) && (float) $price > 0) { $errors[] = 'Nama barang wajib diisi untuk setiap baris yang memiliki harga.'; }
@@ -353,7 +393,11 @@ function parse_doc_input($type, $deptId)
         $items[] = ['name' => $name, 'qty' => (float) $qty, 'unit' => $unit, 'price' => (float) $price];
     }
     if ($type === 'PO' && !$items) { $errors[] = 'Isi minimal satu barang.'; }
-    if ($type === 'PO' && $items && $in['discount'] > Document::total($items)) { $errors[] = 'Diskon tidak boleh lebih besar dari subtotal barang.'; }
+    if ($type === 'PO' && $items) {
+        $subtotal = Document::total($items);
+        $discAmt = $in['discount_type'] === 'percent' ? ($subtotal * ($in['discount'] / 100)) : $in['discount'];
+        if ($discAmt - $subtotal > 0.00001) { $errors[] = 'Diskon tidak boleh lebih besar dari subtotal barang.'; }
+    }
     return [$in, array_values(array_unique($errors)), $items];
 }
 function insert_items($docId, $items)
@@ -375,10 +419,10 @@ function documents_store()
     $id = DB::tx(function () use ($type, $u, $in, $items) {
         $now = now_sql();
         $id = DB::insert(
-            'INSERT INTO documents (type, department_id, related_department_id, priority, subject, vendor, vendor_address, pay_type, discount, ref_document_id, w5, body, created_by, created_at, updated_at)
-             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+            'INSERT INTO documents (type, department_id, related_department_id, priority, subject, vendor, vendor_address, pay_type, discount, discount_type, ppn_percent, tax_invoice_no, ref_document_id, w5, body, created_by, created_at, updated_at)
+             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
             [$type, $u['department_id'], $in['related_department_id'], $in['priority'], $in['subject'], $in['vendor'], $in['vendor_address'],
-             $in['pay_type'], $in['discount'], $in['ref_document_id'], $in['w5'], $in['body'], $u['id'], $now, $now]
+             $in['pay_type'], $in['discount'], $in['discount_type'], $in['ppn_percent'], $in['tax_invoice_no'], $in['ref_document_id'], $in['w5'], $in['body'], $u['id'], $now, $now]
         );
         insert_items($id, $items);
         Document::log($id, $u['id'], 'Dibuat (draft)');
@@ -398,8 +442,8 @@ function documents_update()
     $relDeptId = !empty($d['number']) ? $d['related_department_id'] : $in['related_department_id'];
 
     DB::tx(function () use ($d, $u, $in, $items, $relDeptId) {
-        DB::run('UPDATE documents SET related_department_id = ?, priority = ?, subject = ?, vendor = ?, vendor_address = ?, pay_type = ?, discount = ?, ref_document_id = ?, w5 = ?, body = ?, updated_at = ? WHERE id = ?',
-            [$relDeptId, $in['priority'], $in['subject'], $in['vendor'], $in['vendor_address'], $in['pay_type'], $in['discount'], $in['ref_document_id'], $in['w5'], $in['body'], now_sql(), $d['id']]);
+        DB::run('UPDATE documents SET related_department_id = ?, priority = ?, subject = ?, vendor = ?, vendor_address = ?, pay_type = ?, discount = ?, discount_type = ?, ppn_percent = ?, tax_invoice_no = ?, ref_document_id = ?, w5 = ?, body = ?, updated_at = ? WHERE id = ?',
+            [$relDeptId, $in['priority'], $in['subject'], $in['vendor'], $in['vendor_address'], $in['pay_type'], $in['discount'], $in['discount_type'], $in['ppn_percent'], $in['tax_invoice_no'], $in['ref_document_id'], $in['w5'], $in['body'], now_sql(), $d['id']]);
         DB::run('DELETE FROM document_items WHERE document_id = ?', [$d['id']]);
         insert_items($d['id'], $items);
         Document::log($d['id'], $u['id'], 'Diubah');
@@ -518,14 +562,33 @@ function documents_bukakembali()
     redirect('documents/edit', ['id' => $d['id']]);
 }
 
+/** Data yang dipakai template PDF (dipakai preview & download). */
+function pdf_view_data($d)
+{
+    $items = Document::items($d['id']);
+    return [
+        'd' => $d,
+        'items' => $items,
+        'w5' => Document::w5($d),
+        'bodyHtml' => Document::bodyHtml($d, $items),
+    ];
+}
+
+/** Pratinjau dokumen di browser + tombol cetak langsung (tanpa unduh). */
+function documents_preview()
+{
+    $d = load_doc(isset($_GET['id']) ? $_GET['id'] : 0);
+    authorize('download', $d);
+    render('pdf', pdf_view_data($d) + ['print' => true, 'preview' => true], null);
+}
+
 function documents_download()
 {
     $d = load_doc(isset($_GET['id']) ? $_GET['id'] : 0);
     authorize('download', $d);
     $u = Auth::user();
     Document::log($d['id'], $u['id'], 'PDF diunduh', 'Rev. ' . $d['revision']);
-    $items = Document::items($d['id']);
-    $data = ['d' => $d, 'items' => $items, 'w5' => Document::w5($d), 'bodyHtml' => Document::bodyHtml($d, $items)];
+    $data = pdf_view_data($d);
     $name = str_replace('/', '-', $d['number']) . '-rev' . $d['revision'] . '.pdf';
 
     if (class_exists('Dompdf\\Dompdf')) {

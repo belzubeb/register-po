@@ -7,7 +7,7 @@
         </div>
         <div class="card-b"><?php partial('documents/_table', ['docs' => $c['docs']]); ?></div>
         <?php if (empty($c['single']) && $c['total'] > count($c['docs'])): ?>
-            <div class="dfoot"><a class="btn sm" href="<?= e(url('documents', array_merge($filters, ['dept' => $dp['id']]))) ?>"><?= icon('file') ?> Lihat semua <?= (int) $c['total'] ?> dokumen <?= e($dp['code']) ?> &rarr;</a></div>
+            <div class="dfoot"><a class="btn sm" href="<?= e(url('documents', array_merge($filters, ['dept' => $dp['id']]))) ?>"><?= icon('file') ?> Lihat semua <?= (int) $c['total'] ?> dokumen <?= e($dp['code']) ?> <?= icon('next') ?></a></div>
         <?php endif; ?>
     </section>
 <?php endforeach; ?>

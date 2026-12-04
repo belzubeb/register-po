@@ -7,6 +7,12 @@
  */
 class NumberGenerator
 {
+    private static function romanMonth($month)
+    {
+        $roman = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+        return isset($roman[(int)$month]) ? $roman[(int)$month] : $month;
+    }
+
     public static function next($d)
     {
         $year = (int) date('Y');
@@ -18,7 +24,8 @@ class NumberGenerator
         DB::run('UPDATE number_counters SET last_seq = ? WHERE id = ?', [$seq, $row['id']]);
 
         $rel = !empty($d['rel_code']) ? '-' . $d['rel_code'] : '';
-        $number = sprintf('%03d/%s/%s/%s%s/%d', $seq, date('d'), date('m'), $d['dept_code'], $rel, $year);
+        $mRoman = self::romanMonth(date('m'));
+        $number = sprintf('%03d/%s/%s%s/%d', $seq, $mRoman, $d['dept_code'], $rel, $year);
         return [$seq, $year, $number];
     }
 }

@@ -90,13 +90,13 @@ $G = [
     <div class="card-h"><h2>Alur dokumen</h2></div>
     <div class="card-b stack">
         <div class="flow">
-            <?= $chip('draft') ?><span class="arr">&rarr; Terbitkan &rarr;</span>
-            <?= $chip('terbit') ?><span class="arr">&rarr; Unggah bukti + Tutup &rarr;</span>
+            <?= $chip('draft') ?><span class="arr"><?= icon('next') ?> Terbitkan <?= icon('next') ?></span>
+            <?= $chip('terbit') ?><span class="arr"><?= icon('next') ?> Unggah bukti + Tutup <?= icon('next') ?></span>
             <?= $chip('closed') ?>
         </div>
         <div class="flow">
             <?= $chip('draft') ?><span class="arr">atau</span><?= $chip('terbit') ?>
-            <span class="arr">&rarr; Batalkan + alasan &rarr;</span><?= $chip('batal') ?>
+            <span class="arr"><?= icon('next') ?> Batalkan + alasan <?= icon('next') ?></span><?= $chip('batal') ?>
         </div>
         <div class="callout">Pada revisi, <b>nomor tetap</b>, nomor revisi (Rev.) bertambah satu, dan isi sebelumnya disimpan. Dokumen <b>Selesai</b> dapat dibuka kembali dengan menyertakan alasan.</div>
         <div class="tw"><table>

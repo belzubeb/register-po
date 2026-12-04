@@ -17,7 +17,7 @@
 <body class="login">
 <form method="POST" action="<?= e(url('login')) ?>" class="login-card">
     <?= csrf_field() ?>
-    <img class="login-logo" src="<?= e(asset('img/logo.png')) ?>" alt="Starion PT WOOIN">
+    <img class="login-logo" src="<?= e(asset_v('img/logo.png')) ?>" alt="Starion PT WOOIN">
     <h1>Register Proposal dan PO</h1>
     <p class="mut" style="margin:.4rem 0 0">Masuk dengan akun Anda.</p>
     <?php if (!empty($flash['errors'])): ?><div class="flash err" role="alert" style="margin-top:1rem"><?= e($flash['errors'][0]) ?></div><?php endif; ?>

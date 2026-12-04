@@ -19,6 +19,7 @@ $routes = [
     'documents/tutup:POST'      => ['documents_tutup', false],
     'documents/revise:POST'     => ['documents_revise', false],
     'documents/bukakembali:POST'=> ['documents_bukakembali', false],
+    'documents/preview:GET'     => ['documents_preview', false],
     'documents/download:GET'    => ['documents_download', false],
     'documents/bukti/upload:POST'   => ['documents_bukti_upload', false],
     'documents/bukti/download:GET'  => ['documents_bukti_download', false],

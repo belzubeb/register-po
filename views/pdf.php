@@ -13,9 +13,15 @@ $company = [
 $kopFile = ROOT . '/public/img/kop.png';
 $kop = is_file($kopFile) ? 'data:image/png;base64,' . base64_encode(file_get_contents($kopFile)) : '';
 $isPrint = !empty($print);   // true = cadangan cetak lewat browser (tanpa Dompdf)
+$isPreview = !empty($preview); // true = pratinjau di browser + tombol cetak
 $isPO = $d['type'] === 'PO';
 $subtotal = Document::total($items);
-$discount = Document::discountOf($d);
+$discount = Document::discountOf($d, $subtotal);
+$discountType = Document::discountType($d);
+$discountValue = Document::discountValue($d);
+$ppnPercent = Document::ppnPercent($d);
+$ppnAmount = Document::ppnAmount($d, $items);
+$taxInvoice = Document::taxInvoiceNo($d);
 $total = Document::grandTotal($d, $items);
 $numberText = $d['number'] . ((int) $d['revision'] > 0 ? ' (Rev. ' . (int) $d['revision'] . ')' : '');
 // Tanggal PO diambil dari nomor terbit (urut/tgl/bln/DEPT/tahun) supaya stabil
@@ -26,7 +32,8 @@ if (!empty($d['number']) && preg_match('#^\d+/(\d{2})/(\d{2})/[A-Z0-9\-]+/(\d{4}
     if ($ts) { $docDate = date('Y-m-d', $ts); }
 }
 $blank = max(0, 14 - count($items));
-$term = $d['pay_type'] === 'tempo' ? 'Term Payment : 45 Days' : ($d['pay_type'] === 'cash' ? 'Term Payment : Cash' : '');
+$payType = isset($d['pay_type']) ? $d['pay_type'] : '';
+$term = $payType === 'tempo' ? 'Term Payment : 45 Days' : ($payType === 'cash' ? 'Term Payment : Cash' : '');
 $priorityLabel = ['tinggi' => 'Tinggi', 'sedang' => 'Sedang', 'rendah' => 'Rendah'];
 $prio = isset($priorityLabel[$d['priority']]) ? $priorityLabel[$d['priority']] : $d['priority'];
 
@@ -106,8 +113,11 @@ if (!$isPO) {
             if ($ln2 !== null) { $ln = $ln2; }
             $lines[] = '- ' . e($ln);
         }
-        $wRows[$wLab] = $lines ? implode('<br>', $lines) : '&nbsp;';
+        $wRows[] = ['label' => $wLab, 'html' => $lines ? implode('<br>', $lines) : '&nbsp;'];
     }
+    // Disusun ke kanan: 3 kolom per baris (What | Why | Who, lalu When | Where | How)
+    $wGrid = array_chunk($wRows, 3);
+    $wCols = 3;
 }
 ?>
 <!DOCTYPE html>
@@ -154,9 +164,38 @@ if (!$isPO) {
     .wys ul, .wys ol { margin: 0 0 6px; padding-left: 20px; }
     .wys blockquote { margin: 0 0 6px 12px; padding-left: 8px; border-left: 2px solid #999; }
     .bar { background: #eef; padding: 8px 12px; margin-bottom: 12px; font-family: Arial, sans-serif; }
-    @media print { .bar { display: none; } }
+    .preview-bar { display: none; }
+    @media print { .bar, .preview-bar { display: none !important; } }
+    <?php if ($isPreview): ?>
+    /* Pratinjau layar: tampilkan seperti kertas A4 + toolbar cetak. Tidak memengaruhi hasil cetak. */
+    @media screen {
+        html { background: #e9edf3; }
+        body {
+            background: #fff; box-sizing: border-box; margin: 16px auto; max-width: 210mm; height: auto;
+            min-height: calc(100vh - 32px); padding: 52px 34px 24px;
+            box-shadow: 0 2px 14px rgba(0, 0, 0, .18);
+        }
+        .prp-wrap { width: 100%; }
+        .preview-bar {
+            display: flex; align-items: center; gap: 10px; position: fixed; top: 0; left: 0; right: 0;
+            height: 52px; padding: 0 16px; background: #1f2937; color: #fff; z-index: 50;
+            font-family: Arial, Helvetica, sans-serif; font-size: 13px;
+            box-shadow: 0 1px 6px rgba(0, 0, 0, .25);
+        }
+        .preview-bar .pv-title { font-weight: bold; margin-right: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .preview-bar a, .preview-bar button {
+            font: inherit; padding: 7px 14px; border-radius: 6px; border: 1px solid #4b5563;
+            background: #374151; color: #fff; cursor: pointer; text-decoration: none; white-space: nowrap;
+        }
+        .preview-bar button.pv-primary { background: #2563eb; border-color: #2563eb; }
+        .preview-bar a:hover, .preview-bar button:hover { filter: brightness(1.15); }
+    }
+    <?php endif; ?>
 
     /* ===== PROPOSAL: mengikuti template Excel (grid 26 kolom B..AA, A4 portrait, 1 lembar) ===== */
+    /* Pembungkus setinggi area isi A4 (297mm - margin @page) supaya frame proposal mulai SETELAH kop,
+       tidak menimpa kop saat dirender browser (pratinjau / cetak fallback). */
+    .prp-wrap { position: relative; height: 937px; width: 100%; }
     .prp { font-family: Arial, Helvetica, sans-serif; font-size: 11.5px; color: #000; position: absolute; top: 0; bottom: 0; left: 0; right: 0; }
     .prp .frame { border: 2px solid #000; width: 100%; height: 100%; box-sizing: border-box; }
     .prp table.g { width: 100%; border-collapse: collapse; table-layout: fixed; height: 100%; }
@@ -182,10 +221,21 @@ if (!$isPO) {
     .prp tr.gap2 td { height: 8px; font-size: 0; line-height: 0; }
     .prp td.wl { padding: 5px 0 5px 3px; vertical-align: top; }
     .prp td.wv { padding: 5px 3px 5px 0; vertical-align: top; }
+    /* W5: Adaptive layout */
+    .prp .w5-container { width: 100%; text-align: center; }
+    /* Vertical (stacked): 2 kolom, kolom label dikunci lebarnya supaya nilai menempel setelah label */
+    .prp table.w5-vert { width: 62%; margin: 0 auto; border-collapse: collapse; text-align: left; table-layout: fixed; }
+    .prp table.w5-vert td { padding: 3px 5px; vertical-align: top; font-size: 11.5px; line-height: 1.2; }
+    .prp table.w5-vert td.w5l { width: 55px; white-space: nowrap; font-weight: bold; }
+    .prp .w5l { font-weight: bold; }
+    /* Horizontal (cols): 3 columns, full width */
+    .prp table.w5-horz { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    .prp table.w5-horz td { width: 33.33%; padding: 5px 10px 5px 3px; vertical-align: top; font-size: 11.5px; line-height: 1.3; }
     .prp td.cls { padding-top: 4px; padding-bottom: 2px; }
-    .prp tr.flex-spacer td { height: 100%; vertical-align: top; }
-    /* Spacer fleksibel di tengah supaya teks "Demikian..." terdorong ke bawah tapi kotaknya tetap penuh satu halaman A4 */
-    .prp tr.flex-spacer td { height: auto; }
+    /* Blok isi proposal (What/Why/... + isi WYSIWYG) dijadikan satu grup dan diletakkan di tengah
+       area antara tabel atas dan footer. Kalau isinya panjang, sel memanjang dan footer ikut turun. */
+    .prp tr.content-row td.content-cell { height: middle; vertical-align: middle; padding: 0; }
+    .prp .content-inset { margin-top: 14px; padding-left: 10.39%; padding-right: 9.52%; }
     .prp tr.bottom-row td { vertical-align: bottom; padding-bottom: 12px; }
     /* Tabel barang (isi editor) dibuat mirip tabel di Excel: header abu-abu tebal, garis tipis, isi rata tengah */
     .prp .wys { font-size: 11px; line-height: 1.3; word-wrap: break-word; }
@@ -200,7 +250,14 @@ if (!$isPO) {
 </style>
 </head>
 <body>
-<?php if ($isPrint): ?>
+<?php if ($isPreview): ?>
+    <div class="preview-bar">
+        <span class="pv-title">Pratinjau &mdash; <?= e($numberText) ?></span>
+        <a href="<?= e(url('documents/show', ['id' => $d['id']])) ?>">Kembali</a>
+        <a href="<?= e(url('documents/download', ['id' => $d['id']])) ?>">Download PDF</a>
+        <button type="button" class="pv-primary" onclick="window.print()">Cetak</button>
+    </div>
+<?php elseif ($isPrint): ?>
     <div class="bar">Halaman siap cetak. Pilih <b>Simpan sebagai PDF</b> di dialog cetak (ukuran A4, orientasi Portrait). <button onclick="window.print()">Cetak</button></div>
     <script>window.onload = function () { window.print(); };</script>
 <?php endif; ?>
@@ -254,11 +311,16 @@ if (!$isPO) {
         <td width="48%">
             <b>Note :</b><br>
             <?php if ($term): ?>&nbsp;&nbsp;&nbsp;&nbsp;<?= e($term) ?><?php endif; ?>
+            <?php if ($ppnPercent > 0): ?><br>&nbsp;&nbsp;&nbsp;&nbsp;PPN : <?= e(num($ppnPercent)) ?>%<?php endif; ?>
+            <?php if ($taxInvoice !== ''): ?><br>&nbsp;&nbsp;&nbsp;&nbsp;Faktur Pajak : <?= e($taxInvoice) ?><?php endif; ?>
         </td>
         <td width="52%">
             <table class="tot">
                 <tr><td class="box c" width="38%">Sub Total</td><td class="box r"><?= e(rp($subtotal)) ?></td></tr>
-                <tr><td class="c">Discount</td><td class="r"><?= $discount > 0 ? '- ' . e(rp($discount)) : e(rp(0)) ?></td></tr>
+                <tr><td class="c">Discount<?= $discount > 0 && $discountType === 'percent' ? ' (' . e(num($discountValue)) . '%)' : '' ?></td><td class="r"><?= $discount > 0 ? '- ' . e(rp($discount)) : e(rp(0)) ?></td></tr>
+                <?php if ($ppnAmount > 0): ?>
+                    <tr><td class="c">PPN <?= e(num($ppnPercent)) ?>%</td><td class="r"><?= e(rp($ppnAmount)) ?></td></tr>
+                <?php endif; ?>
                 <tr><td class="c">TOTAL</td><td class="r"><?= e(rp($total)) ?></td></tr>
             </table>
         </td>
@@ -274,6 +336,7 @@ if (!$isPO) {
 
 <?php else: ?>
 <!-- ======================= PROPOSAL (format mengikuti contoh_format_proposal.xlsx) ======================= -->
+<div class="prp-wrap">
 <div class="prp">
 <div class="frame">
 <table class="g">
@@ -290,16 +353,49 @@ if (!$isPO) {
 <tr class="rh"><td colspan="12" class="bx nr nbm dec">[<?= $pOk ?>]&nbsp;&nbsp;OK</td></tr>
 <tr class="rh"><td colspan="3" rowspan="2" class="bx ctr nl"><b>SUBJECT</b></td><td colspan="11" rowspan="2" class="bx ctr"><div class="subj <?= $pSubjCls ?>"><?= e($d['subject']) ?></div></td><td colspan="12" class="bx nr nt nbm dec">[<?= $pNo ?>]&nbsp;&nbsp;NO</td></tr>
 <tr class="rh"><td colspan="12" class="bx nr nt dec">[&nbsp;&nbsp;]&nbsp;&nbsp;POSTPONE</td></tr>
-<tr class="gap"><td colspan="26" class="nn"></td></tr>
-<?php foreach ($wRows as $wLab => $wHtml): ?>
-<tr><td class="nn"></td><td colspan="2" class="nn wl"><?= $wLab ?> :</td><td colspan="23" class="nn wv"><?= $wHtml ?></td></tr>
-<?php endforeach; ?>
-<tr class="gap"><td colspan="26" class="nn"></td></tr>
-<tr class="flex-spacer"><td colspan="3" class="nn"></td><td colspan="22" class="nn" style="height:100%"><div class="wys"><?= $bodyHtml ?></div></td><td colspan="1" class="nn"></td></tr>
+<?php
+    $bodyTrCount = preg_match_all('/<tr\b/i', $bodyHtml);
+    $itemRows = max(0, $bodyTrCount - 1);
+    $useHorz = ($itemRows >= 5); // Threshold: 5+ item rows = horizontal
+?>
+<tr class="content-row"><td colspan="26" class="nn content-cell">
+    <div class="w5-container">
+    <?php if ($useHorz): ?>
+        <table class="w5-horz">
+        <?php foreach ($wGrid as $gRow): ?>
+            <tr>
+            <?php foreach ($gRow as $wItem): ?>
+                <td><span class="w5l"><?= e($wItem['label']) ?> :</span> <?= $wItem['html'] ?></td>
+            <?php endforeach; ?>
+            <?php for ($wc = count($gRow); $wc < $wCols; $wc++): ?><td></td><?php endfor; ?>
+            </tr>
+        <?php endforeach; ?>
+        </table>
+    <?php else: ?>
+        <table class="w5-vert">
+            <colgroup><col style="width:55px"><col></colgroup>
+        <?php foreach ($wRows as $wItem): ?>
+            <tr><td class="w5l"><?= e($wItem['label']) ?> :</td><td><?= $wItem['html'] ?></td></tr>
+        <?php endforeach; ?>
+        </table>
+    <?php endif; ?>
+    </div>
+    <div class="content-inset"><div class="wys"><?= $bodyHtml ?></div></div>
+</td></tr>
 <tr class="gap2"><td colspan="26" class="nn"></td></tr>
-<tr class="bottom-row"><td colspan="1" class="nn"></td><td colspan="25" class="nn cls" style="padding-bottom: 20px;">Demikian Proposal ini kami sampaikan , atas perhatian dan kerjasamanya kami ucapkan terima kasih</td></tr>
+<?php if ($ppnPercent > 0 || $taxInvoice !== ''): ?>
+<tr><td colspan="2" class="nn"></td><td colspan="21" class="nn" style="padding:2px 3px 6px;font-size:10px">
+    <?php if ($ppnPercent > 0): ?>PPN : <?= e(num($ppnPercent)) ?>%<?php endif; ?>
+    <?php if ($ppnPercent > 0 && $taxInvoice !== ''): ?>&nbsp;&nbsp;|&nbsp;&nbsp;<?php endif; ?>
+    <?php if ($taxInvoice !== ''): ?>Faktur Pajak : <?= e($taxInvoice) ?><?php endif; ?>
+</td><td colspan="3" class="nn"></td></tr>
+<?php else: ?>
+<tr><td colspan="26" class="nn" style="height:20px;font-size:0;line-height:0"></td></tr>
+<?php endif; ?>
+<tr class="bottom-row"><td colspan="2" class="nn"></td><td colspan="21" class="nn cls" style="padding-bottom: 20px;">Demikian Proposal ini kami sampaikan , atas perhatian dan kerjasamanya kami ucapkan terima kasih</td><td colspan="3" class="nn"></td></tr>
 <tr class="gap2"><td colspan="26" class="nn"></td></tr>
 </table>
+</div>
 </div>
 </div>
 <?php endif; ?>

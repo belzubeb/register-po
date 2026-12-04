@@ -44,6 +44,9 @@ CREATE TABLE documents (
   vendor_address TEXT NULL,
   pay_type VARCHAR(10) NULL,
   discount DECIMAL(15,2) NOT NULL DEFAULT 0,
+  discount_type VARCHAR(10) NOT NULL DEFAULT 'amount', -- amount | percent
+  ppn_percent DECIMAL(5,2) NOT NULL DEFAULT 0,
+  tax_invoice_no VARCHAR(60) NULL,
   ref_document_id INT UNSIGNED NULL,
   w5 LONGTEXT NULL,
   body LONGTEXT NULL,                              -- isi proposal dari editor WYSIWYG

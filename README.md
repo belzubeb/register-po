@@ -40,6 +40,22 @@ Sistem register dan pengajuan dokumen **Purchase Order (PO)** dan **Proposal (PR
 
 ---
 
+## 💰 PPN, Faktur Pajak, dan Diskon (v4)
+
+- **PPN opsional** untuk PO maupun Proposal: isi persen (0–100), kosongkan/0 jika tanpa PPN. PPN dihitung dari subtotal setelah diskon.
+- **Faktur pajak opsional**: isi nomor faktur pajak (maks. 60 karakter), boleh bersamaan dengan PPN.
+- **Diskon PO**: pilih tipe **Rp** (potongan langsung) atau **%** (persen dari subtotal), lalu isi nilainya.
+- **Format otomatis**: input harga dan diskon Rp otomatis memakai pemisah ribuan (mis. `1.500.000`), server tetap menerima angka mentah.
+- Total akhir = subtotal − diskon + PPN.
+
+Jika database sudah ada (upgrade dari v3), jalankan migrasi:
+
+```bash
+mysql -u root -p register_po < database/migration_v4_ppn_diskon.sql
+```
+
+---
+
 ## ⚙️ Konfigurasi PHP & Server (`php.ini`)
 
 Pastikan direktif `php.ini` dikonfigurasi sesuai kebutuhan pengunggahan bukti tanda tangan:
@@ -57,8 +73,9 @@ max_file_uploads = 10
 
 ---
 
-## 📄 Generator PDF & Printer Fallback
+## 📄 Generator PDF, Pratinjau & Cetak
 
+- **Preview & Cetak**: tombol ini membuka pratinjau dokumen A4 di tab baru. Dari toolbar pratinjau bisa langsung **Cetak** (dialog print browser) atau **Download PDF**, tanpa harus mengunduh dulu. Toolbar otomatis hilang saat dicetak.
 - **Dengan Composer**: Jika paket `dompdf/dompdf` terpasang via `composer install`, penekanan tombol *Download PDF* akan langsung mengunduh berkas `.pdf`.
 - **Tanpa Composer (Fallback Cetak Browser)**: Jika Dompdf tidak terpasang (misalnya akibat pembatasan keamanan paket Composer), aplikasi secara otomatis membuka halaman khusus cetak A4 portrait. Gunakan fitur *Print* / *Save as PDF* browser.
 

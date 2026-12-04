@@ -34,8 +34,11 @@ $on = function ($routes) use ($route) { return in_array($route, $routes, true) ?
         <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
         <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
         <symbol id="i-down" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+        <symbol id="i-print" viewBox="0 0 24 24"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></symbol>
         <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></symbol>
         <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
+        <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></symbol>
+        <symbol id="i-next" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
     </defs>
 </svg>
 
@@ -43,7 +46,7 @@ $on = function ($routes) use ($route) { return in_array($route, $routes, true) ?
 <div class="shell">
     <aside class="sidebar" id="sidebar">
         <a class="brand" href="<?= e(url('dashboard')) ?>" aria-label="Register PO - ke dashboard">
-            <span class="brand-logo"><img src="<?= e(asset('img/logo.png')) ?>" alt="Starion PT WOOIN"></span>
+            <span class="brand-logo"><img src="<?= e(asset_v('img/logo.png')) ?>" alt="Starion PT WOOIN"></span>
             <span class="brand-sub">Pengajuan dan Arsip</span>
         </a>
         <nav class="nav" aria-label="Menu utama">
@@ -73,7 +76,7 @@ $on = function ($routes) use ($route) { return in_array($route, $routes, true) ?
     <div class="content">
         <header class="topbar">
             <button type="button" class="menu-btn" id="menu-btn" aria-label="Buka menu" aria-expanded="false" aria-controls="sidebar"><?= icon('menu') ?></button>
-            <img src="<?= e(asset('img/logo.png')) ?>" alt="Starion PT WOOIN">
+            <img src="<?= e(asset_v('img/logo.png')) ?>" alt="Starion PT WOOIN">
         </header>
         <main id="main">
             <?php if (!empty($flash['ok'])): foreach ($flash['ok'] as $m): ?>
