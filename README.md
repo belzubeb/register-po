@@ -45,6 +45,7 @@ Sistem register dan pengajuan dokumen **Purchase Order (PO)** dan **Proposal (PR
 - **PPN opsional** untuk PO maupun Proposal: isi persen (0–100), kosongkan/0 jika tanpa PPN. PPN dihitung dari subtotal setelah diskon.
 - **Faktur pajak opsional**: isi nomor faktur pajak (maks. 60 karakter), boleh bersamaan dengan PPN.
 - **Diskon PO**: pilih tipe **Rp** (potongan langsung) atau **%** (persen dari subtotal), lalu isi nilainya.
+- **Format otomatis**: input harga dan diskon Rp otomatis memakai pemisah ribuan (mis. `1.500.000`), server tetap menerima angka mentah.
 - Total akhir = subtotal − diskon + PPN.
 
 Jika database sudah ada (upgrade dari v3), jalankan migrasi:

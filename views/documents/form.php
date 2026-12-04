@@ -24,7 +24,7 @@ $backUrl = $d ? url('documents/show', ['id' => $d['id']]) : url('documents');
     </div>
 </div>
 
-<form method="POST" action="<?= e($action) ?>"<?php if ($d && !empty($d['number'])): ?>
+<form id="doc-form" method="POST" action="<?= e($action) ?>"<?php if ($d && !empty($d['number'])): ?>
       data-confirm-title="Simpan perubahan dokumen?"
       data-confirm-message="Dokumen sudah bernomor. Perubahan akan disimpan dan tercatat di log."
       data-confirm-ok="Ya, simpan perubahan"
@@ -143,7 +143,7 @@ $backUrl = $d ? url('documents/show', ['id' => $d['id']]) : url('documents');
                                 <input name="items[<?= $i ?>][name]" value="<?= e(isset($it['name']) ? $it['name'] : '') ?>" placeholder="Nama barang" aria-label="Nama barang">
                                 <input name="items[<?= $i ?>][qty]" type="number" step="any" min="0" value="<?= e(isset($it['qty']) ? $it['qty'] : 1) ?>" aria-label="Qty">
                                 <input name="items[<?= $i ?>][unit]" value="<?= e(isset($it['unit']) ? $it['unit'] : 'pcs') ?>" aria-label="Satuan">
-                                <input name="items[<?= $i ?>][price]" type="number" step="any" min="0" value="<?= e(isset($it['price']) ? $it['price'] : 0) ?>" aria-label="Harga satuan">
+                                <input name="items[<?= $i ?>][price]" type="text" inputmode="numeric" class="money" value="<?= e(isset($it['price']) ? $it['price'] : 0) ?>" aria-label="Harga satuan" placeholder="0">
                                 <button type="button" class="btn remove-item" aria-label="Hapus baris">&times;</button>
                             </div>
                         <?php endforeach; ?>
@@ -156,7 +156,7 @@ $backUrl = $d ? url('documents/show', ['id' => $d['id']]) : url('documents');
                                 <option value="amount"<?= sel($val('discount_type', 'amount') === 'amount') ?>>Rp</option>
                                 <option value="percent"<?= sel($val('discount_type', 'amount') === 'percent') ?>>%</option>
                             </select>
-                            <input id="discount" name="discount" type="number" step="any" min="0" value="<?= e(num($val('discount', 0))) ?>" aria-label="Nilai diskon"<?= ferr_attr('discount') ?>>
+                            <input id="discount" name="discount" type="text" inputmode="decimal" value="<?= e(num($val('discount', 0))) ?>" aria-label="Nilai diskon" placeholder="0"<?= ferr_attr('discount') ?>>
                         </div>
                         <?= ferr_msg('discount') ?>
                         <div class="hint">Pilih Rp untuk potongan langsung, atau % dari subtotal. Kosongkan/0 kalau tidak ada.</div>
@@ -205,34 +205,76 @@ $backUrl = $d ? url('documents/show', ['id' => $d['id']]) : url('documents');
 <script>
     var n = <?= count($rows) ?>;
     function idr(v) { return 'Rp ' + Math.round(v).toLocaleString('id-ID'); }
+    /* ---- Format ribuan otomatis untuk input uang (harga, diskon Rp) ---- */
+    function onlyDigits(v) { return String(v == null ? '' : v).replace(/\D/g, ''); }
+    function fmtMoney(v) {
+        var d = onlyDigits(v);
+        return d === '' ? '' : d.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    }
+    function attachMoney(el) {
+        if (!el || el.dataset.moneyReady === '1') { return; }
+        el.dataset.moneyReady = '1';
+        el.value = fmtMoney(el.value);
+        el.addEventListener('input', function () {
+            var before = onlyDigits(this.value.slice(0, this.selectionStart)).length;
+            this.value = fmtMoney(this.value);
+            var pos = 0, seen = 0;
+            while (pos < this.value.length && seen < before) {
+                if (/\d/.test(this.value.charAt(pos))) { seen++; }
+                pos++;
+            }
+            try { this.setSelectionRange(pos, pos); } catch (e) {}
+        });
+    }
+    function numValue(v) { var x = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isNaN(x) ? 0 : x; }
+    function moneyValue(el) { return el ? (parseFloat(onlyDigits(el.value)) || 0) : 0; }
     function recalc() {
         var s = 0;
         document.querySelectorAll('#items .it').forEach(function (r) {
-            var q = parseFloat(r.querySelector('[name$="[qty]"]').value) || 0;
-            var p = parseFloat(r.querySelector('[name$="[price]"]').value) || 0;
+            var q = numValue(r.querySelector('[name$="[qty]"]').value);
+            var p = moneyValue(r.querySelector('[name$="[price]"]'));
             s += q * p;
         });
         var dc = document.getElementById('discount');
         var dt = document.getElementById('discount_type');
-        var discVal = dc ? (parseFloat(dc.value) || 0) : 0;
-        var disc = (dt && dt.value === 'percent') ? (s * discVal / 100) : discVal;
+        var isPercent = dt && dt.value === 'percent';
+        var discVal = isPercent ? numValue(dc ? dc.value : 0) : moneyValue(dc);
+        var disc = isPercent ? (s * discVal / 100) : discVal;
         if (disc > s) { disc = s; }
         var ppnEl = document.getElementById('ppn_percent');
-        var ppnP = ppnEl ? (parseFloat(ppnEl.value) || 0) : 0;
+        var ppnP = ppnEl ? numValue(ppnEl.value) : 0;
         var after = Math.max(0, s - disc);
         var ppn = after * ppnP / 100;
         var t = document.getElementById('total');
         if (t) { t.textContent = idr(after + ppn); }
     }
+    function syncDiscountFormat() {
+        var dc = document.getElementById('discount');
+        var dt = document.getElementById('discount_type');
+        if (!dc || !dt) { return; }
+        if (dt.value === 'amount') {
+            dc.value = fmtMoney(dc.value);
+            dc.setAttribute('inputmode', 'numeric');
+        } else {
+            // Mode persen: pakai angka polos. Kalau nilai lama (Rp) > 100, kosongkan.
+            var raw = numValue(dc.value);
+            dc.value = raw > 100 ? '' : (raw ? String(raw).replace('.', ',') : '');
+            dc.setAttribute('inputmode', 'decimal');
+        }
+        dt.dataset.prevType = dt.value;
+    }
+    document.querySelectorAll('.money').forEach(attachMoney);
+    syncDiscountFormat();
     function addItem() {
         var row = document.createElement('div');
         row.className = 'it';
         row.innerHTML = '<input name="items[' + n + '][name]" placeholder="Nama barang" aria-label="Nama barang">' +
             '<input name="items[' + n + '][qty]" type="number" step="any" min="0" value="1" aria-label="Qty">' +
             '<input name="items[' + n + '][unit]" value="pcs" aria-label="Satuan">' +
-            '<input name="items[' + n + '][price]" type="number" step="any" min="0" value="0" aria-label="Harga satuan">' +
+            '<input name="items[' + n + '][price]" type="text" inputmode="numeric" class="money" value="0" aria-label="Harga satuan" placeholder="0">' +
             '<button type="button" class="btn remove-item" aria-label="Hapus baris">&times;</button>';
         document.getElementById('items').appendChild(row);
+        attachMoney(row.querySelector('.money'));
         n++;
         recalc();
     }
@@ -405,9 +447,25 @@ $backUrl = $d ? url('documents/show', ['id' => $d['id']]) : url('documents');
         });
     });
     document.getElementById('items').addEventListener('input', recalc);
-    document.getElementById('discount').addEventListener('input', recalc);
-    document.getElementById('discount_type').addEventListener('change', recalc);
+    document.getElementById('discount').addEventListener('input', function () {
+        var dt = document.getElementById('discount_type');
+        if (dt && dt.value === 'amount') { this.value = fmtMoney(this.value); }
+        recalc();
+    });
+    document.getElementById('discount_type').addEventListener('change', function () {
+        syncDiscountFormat();
+        recalc();
+    });
     document.getElementById('ppn_percent').addEventListener('input', recalc);
+    // Kirim angka mentah (tanpa titik ribuan) supaya server menerima nilai numerik.
+    document.getElementById('doc-form').addEventListener('submit', function () {
+        document.querySelectorAll('.money').forEach(function (el) { el.value = onlyDigits(el.value); });
+        var dt = document.getElementById('discount_type');
+        var dc = document.getElementById('discount');
+        if (dc) {
+            dc.value = (dt && dt.value === 'percent') ? String(dc.value).replace(',', '.') : onlyDigits(dc.value);
+        }
+    });
     toggleType();
     recalc();
 </script>

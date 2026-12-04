@@ -21,6 +21,27 @@ function load_doc($id)
     return $d;
 }
 function post($k, $default = '') { return isset($_POST[$k]) ? $_POST[$k] : $default; }
+/** Normalisasi input uang: "1.000.000" / "Rp 1.000.000" -> "1000000"; "1.000,50" -> "1000.50". */
+function clean_money($v)
+{
+    $v = trim((string) $v);
+    if ($v === '') { return ''; }
+    $v = preg_replace('/[^0-9,.\-]/', '', $v);
+    if (strpos($v, ',') !== false) {
+        $v = str_replace('.', '', $v);
+        $v = str_replace(',', '.', $v);
+    } elseif (preg_match('/^\d{1,3}(\.\d{3})+$/', $v)) {
+        $v = str_replace('.', '', $v);
+    }
+    return $v;
+}
+/** Normalisasi input desimal (qty, persen): koma -> titik. */
+function clean_decimal($v)
+{
+    $v = trim((string) $v);
+    if ($v === '') { return ''; }
+    return str_replace(',', '.', preg_replace('/[^0-9,.\-]/', '', $v));
+}
 /** Peta pesan error -> id kolom, supaya pesan tampil tepat di bawah kolom yang salah. */
 function field_for_error($msg)
 {
@@ -301,7 +322,7 @@ function parse_doc_input($type, $deptId)
 
     $in['discount_type'] = post('discount_type', 'amount') === 'percent' ? 'percent' : 'amount';
     $in['discount'] = 0.0;
-    $disc = trim((string) post('discount', ''));
+    $disc = $in['discount_type'] === 'percent' ? clean_decimal(post('discount', '')) : clean_money(post('discount', ''));
     if ($type === 'PO' && $disc !== '') {
         if (is_numeric($disc) && (float) $disc >= 0) {
             $in['discount'] = round((float) $disc, 2);
@@ -312,7 +333,7 @@ function parse_doc_input($type, $deptId)
     }
 
     $in['ppn_percent'] = 0.0;
-    $ppn = trim((string) post('ppn_percent', ''));
+    $ppn = clean_decimal(post('ppn_percent', ''));
     if ($ppn !== '') {
         if (is_numeric($ppn) && (float) $ppn >= 0 && (float) $ppn <= 100) {
             $in['ppn_percent'] = round((float) $ppn, 2);
@@ -360,8 +381,8 @@ function parse_doc_input($type, $deptId)
     $raw = ($type === 'PO' && isset($_POST['items']) && is_array($_POST['items'])) ? $_POST['items'] : [];
     foreach ($raw as $it) {
         $name = isset($it['name']) ? trim((string) $it['name']) : '';
-        $qty = isset($it['qty']) ? $it['qty'] : '';
-        $price = isset($it['price']) ? $it['price'] : '';
+        $qty = isset($it['qty']) ? clean_decimal($it['qty']) : '';
+        $price = isset($it['price']) ? clean_money($it['price']) : '';
         $unit = isset($it['unit']) ? trim((string) $it['unit']) : '';
         if ($name === '') {
             if (is_numeric($price) && (float) $price > 0) { $errors[] = 'Nama barang wajib diisi untuk setiap baris yang memiliki harga.'; }
