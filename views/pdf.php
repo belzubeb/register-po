@@ -13,6 +13,7 @@ $company = [
 $kopFile = ROOT . '/public/img/kop.png';
 $kop = is_file($kopFile) ? 'data:image/png;base64,' . base64_encode(file_get_contents($kopFile)) : '';
 $isPrint = !empty($print);   // true = cadangan cetak lewat browser (tanpa Dompdf)
+$isPreview = !empty($preview); // true = pratinjau di browser + tombol cetak
 $isPO = $d['type'] === 'PO';
 $subtotal = Document::total($items);
 $discount = Document::discountOf($d, $subtotal);
@@ -160,7 +161,36 @@ if (!$isPO) {
     .wys ul, .wys ol { margin: 0 0 6px; padding-left: 20px; }
     .wys blockquote { margin: 0 0 6px 12px; padding-left: 8px; border-left: 2px solid #999; }
     .bar { background: #eef; padding: 8px 12px; margin-bottom: 12px; font-family: Arial, sans-serif; }
-    @media print { .bar { display: none; } }
+    .preview-bar { display: none; }
+    @media print { .bar, .preview-bar { display: none !important; } }
+    <?php if ($isPreview): ?>
+    /* Pratinjau layar: tampilkan seperti kertas A4 + toolbar cetak. Tidak memengaruhi hasil cetak. */
+    @media screen {
+        html { background: #e9edf3; }
+        body {
+            background: #fff; box-sizing: border-box; margin: 16px auto; max-width: 210mm;
+            min-height: calc(100vh - 32px); padding: 52px 34px 24px;
+            box-shadow: 0 2px 14px rgba(0, 0, 0, .18);
+        }
+        .prp {
+            top: 52px !important; bottom: 0; left: 50% !important; right: auto !important;
+            width: 210mm; max-width: 100%; transform: translateX(-50%);
+        }
+        .preview-bar {
+            display: flex; align-items: center; gap: 10px; position: fixed; top: 0; left: 0; right: 0;
+            height: 52px; padding: 0 16px; background: #1f2937; color: #fff; z-index: 50;
+            font-family: Arial, Helvetica, sans-serif; font-size: 13px;
+            box-shadow: 0 1px 6px rgba(0, 0, 0, .25);
+        }
+        .preview-bar .pv-title { font-weight: bold; margin-right: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .preview-bar a, .preview-bar button {
+            font: inherit; padding: 7px 14px; border-radius: 6px; border: 1px solid #4b5563;
+            background: #374151; color: #fff; cursor: pointer; text-decoration: none; white-space: nowrap;
+        }
+        .preview-bar button.pv-primary { background: #2563eb; border-color: #2563eb; }
+        .preview-bar a:hover, .preview-bar button:hover { filter: brightness(1.15); }
+    }
+    <?php endif; ?>
 
     /* ===== PROPOSAL: mengikuti template Excel (grid 26 kolom B..AA, A4 portrait, 1 lembar) ===== */
     .prp { font-family: Arial, Helvetica, sans-serif; font-size: 11.5px; color: #000; position: absolute; top: 0; bottom: 0; left: 0; right: 0; }
@@ -206,7 +236,14 @@ if (!$isPO) {
 </style>
 </head>
 <body>
-<?php if ($isPrint): ?>
+<?php if ($isPreview): ?>
+    <div class="preview-bar">
+        <span class="pv-title">Pratinjau &mdash; <?= e($numberText) ?></span>
+        <a href="<?= e(url('documents/show', ['id' => $d['id']])) ?>">Kembali</a>
+        <a href="<?= e(url('documents/download', ['id' => $d['id']])) ?>">Download PDF</a>
+        <button type="button" class="pv-primary" onclick="window.print()">Cetak</button>
+    </div>
+<?php elseif ($isPrint): ?>
     <div class="bar">Halaman siap cetak. Pilih <b>Simpan sebagai PDF</b> di dialog cetak (ukuran A4, orientasi Portrait). <button onclick="window.print()">Cetak</button></div>
     <script>window.onload = function () { window.print(); };</script>
 <?php endif; ?>

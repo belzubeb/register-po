@@ -73,8 +73,9 @@ max_file_uploads = 10
 
 ---
 
-## 📄 Generator PDF & Printer Fallback
+## 📄 Generator PDF, Pratinjau & Cetak
 
+- **Preview & Cetak**: tombol ini membuka pratinjau dokumen A4 di tab baru. Dari toolbar pratinjau bisa langsung **Cetak** (dialog print browser) atau **Download PDF**, tanpa harus mengunduh dulu. Toolbar otomatis hilang saat dicetak.
 - **Dengan Composer**: Jika paket `dompdf/dompdf` terpasang via `composer install`, penekanan tombol *Download PDF* akan langsung mengunduh berkas `.pdf`.
 - **Tanpa Composer (Fallback Cetak Browser)**: Jika Dompdf tidak terpasang (misalnya akibat pembatasan keamanan paket Composer), aplikasi secara otomatis membuka halaman khusus cetak A4 portrait. Gunakan fitur *Print* / *Save as PDF* browser.
 

@@ -562,14 +562,33 @@ function documents_bukakembali()
     redirect('documents/edit', ['id' => $d['id']]);
 }
 
+/** Data yang dipakai template PDF (dipakai preview & download). */
+function pdf_view_data($d)
+{
+    $items = Document::items($d['id']);
+    return [
+        'd' => $d,
+        'items' => $items,
+        'w5' => Document::w5($d),
+        'bodyHtml' => Document::bodyHtml($d, $items),
+    ];
+}
+
+/** Pratinjau dokumen di browser + tombol cetak langsung (tanpa unduh). */
+function documents_preview()
+{
+    $d = load_doc(isset($_GET['id']) ? $_GET['id'] : 0);
+    authorize('download', $d);
+    render('pdf', pdf_view_data($d) + ['print' => true, 'preview' => true], null);
+}
+
 function documents_download()
 {
     $d = load_doc(isset($_GET['id']) ? $_GET['id'] : 0);
     authorize('download', $d);
     $u = Auth::user();
     Document::log($d['id'], $u['id'], 'PDF diunduh', 'Rev. ' . $d['revision']);
-    $items = Document::items($d['id']);
-    $data = ['d' => $d, 'items' => $items, 'w5' => Document::w5($d), 'bodyHtml' => Document::bodyHtml($d, $items)];
+    $data = pdf_view_data($d);
     $name = str_replace('/', '-', $d['number']) . '-rev' . $d['revision'] . '.pdf';
 
     if (class_exists('Dompdf\\Dompdf')) {

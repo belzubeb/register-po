@@ -195,7 +195,9 @@ $accept = '.' . implode(',.', Attachment::allowedExt());
             <div class="card-h"><h2>Tindakan</h2></div>
             <div class="card-b stack">
                 <?php if ($can['download']): ?>
-                    <a class="btn p block" href="<?= e(url('documents/download', ['id' => $id])) ?>"><?= icon('down') ?> Download PDF</a>
+                    <a class="btn p block" href="<?= e(url('documents/preview', ['id' => $id])) ?>" target="_blank" rel="noopener"><?= icon('print') ?> Preview &amp; Cetak</a>
+                    <a class="btn block" href="<?= e(url('documents/download', ['id' => $id])) ?>"><?= icon('down') ?> Download PDF</a>
+                    <p class="mut small" style="margin:0">Bisa cetak langsung dari pratinjau tanpa mengunduh.</p>
                 <?php elseif ($isBatal): ?>
                     <p class="mut small" style="margin:0">Dokumen dibatalkan. PDF tidak dapat diunduh.</p>
                 <?php elseif ($d['status'] === 'draft'): ?>
