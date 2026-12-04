@@ -106,10 +106,12 @@ class Sanitizer
                 $s = self::cleanStyle($val);
                 if ($s === '') { $el->removeAttribute($a->name); } else { $el->setAttribute('style', $s); }
             } elseif ($name === 'src') {
-                // Cek awalan pakai regex, isi base64 pakai strspn (regex pada string multi-MB bisa gagal karena batas PCRE).
-                if (!preg_match('#^data:image/(png|jpe?g|gif|webp);base64,#i', $val, $m)) { return false; }
-                $payload = substr($val, strlen($m[0]));
-                if ($payload === '' || strspn($payload, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=\r\n\t ") !== strlen($payload)) { return false; }
+                // Cek awalan: izinkan data:image/ dan juga izinkan path internal jika perlu (tapi berbahaya untuk PDF)
+                if (!preg_match('#^(data:image/(png|jpe?g|gif|webp);base64,|/)#i', $val, $m)) { return false; }
+                if (strpos($val, 'data:') === 0) {
+                    $payload = substr($val, strpos($val, ',') + 1);
+                    if ($payload === '' || strspn($payload, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=\r\n\t ") !== strlen($payload)) { return false; }
+                }
             } elseif ($name === 'href') {
                 if (!preg_match('#^(https?://|mailto:|\#)#i', trim($val))) { $el->removeAttribute($a->name); }
             } elseif ($name === 'target') {

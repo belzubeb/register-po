@@ -291,7 +291,7 @@ $backUrl = $d ? url('documents/show', ['id' => $d['id']]) : url('documents');
             object_resizing: true,
             resize_img_proportional: true,
             image_dimensions: true,
-            // Tombol ukuran gambar: klik gambarnya dulu, lalu pilih ukuran (S / M / L / Penuh). Berlaku juga untuk gambar yang sudah terlanjur ada.
+            // Tombol ukuran gambar & handler drop/paste
             setup: function (ed) {
                 [['imgs', 'Gambar kecil', 'S', 160], ['imgm', 'Gambar sedang', 'M', 320], ['imgl', 'Gambar besar', 'L', 480], ['imgf', 'Gambar lebar penuh', 'Penuh', 560]].forEach(function (b) {
                     ed.ui.registry.addButton(b[0], {
@@ -310,6 +310,19 @@ $backUrl = $d ? url('documents/show', ['id' => $d['id']]) : url('documents');
                             ed.nodeChanged();
                         }
                     });
+                });
+                ed.on('drop', function(e) {
+                    var dataTransfer = e.dataTransfer;
+                    if (dataTransfer && dataTransfer.files && dataTransfer.files.length > 0) {
+                        e.preventDefault();
+                        Array.from(dataTransfer.files).forEach(function(file) {
+                            if (file.type.indexOf('image/') !== -1) {
+                                imageToDataUrl(file).then(function(dataUrl) {
+                                    ed.insertContent('<img src="' + dataUrl + '" alt="' + file.name + '" style="max-width:100%;height:auto;" />');
+                                });
+                            }
+                        });
+                    }
                 });
             },
             browser_spellcheck: true,
