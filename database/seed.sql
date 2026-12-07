@@ -1,9 +1,10 @@
 -- ============================================================================
 -- SEED DATA v3 (Pengajuan dan Arsip) - Simple Email & Password
 -- ============================================================================
--- Format email: kode departemen (misal: hru, akt, mat, exim, sls, stp, qa, rnd)
--- Developer: email = dev, password = dev
--- Password menggunakan bcrypt cost 10.
+-- Login memakai email (tanpa domain) dan password.
+-- Super Admin : admin / admin  (role dev, akses semua departemen)
+-- Admin dept  : admin.<kode> / admin  (satu akun per departemen)
+-- Password di-hash bcrypt cost 10 (semua akun: "admin").
 -- ============================================================================
 
 -- Kosongkan data lama tanpa menghapus struktur
@@ -17,51 +18,53 @@ TRUNCATE TABLE users;
 TRUNCATE TABLE departments;
 SET FOREIGN_KEY_CHECKS = 1;
 
--- 1. Departemen (8 departemen)
+-- 1. Departemen (10 departemen)
 INSERT INTO departments (id, code, name) VALUES
-(1, 'AKT', 'Accounting & Finance'),
-(2, 'HRU', 'Human Resources & Umum'),
-(3, 'MAT', 'Material Control'),
-(4, 'EXIM', 'Export & Import'),
-(5, 'SLS', 'Sales & Marketing'),
-(6, 'STP', 'Setup & Production'),
-(7, 'QA', 'Quality Assurance'),
-(8, 'RND', 'Research & Development');
+(1, 'ACC',  'Acct'),
+(2, 'HR',   'HR'),
+(3, 'MAT',  'Material'),
+(4, 'EXIM', 'Exim'),
+(5, 'SLS',  'Sales'),
+(6, 'PRD',  'Prod'),
+(7, 'QA',   'QA'),
+(8, 'RND',  'RND'),
+(9, 'IT',   'IT'),
+(10, 'WKS', 'WorkShop');
 
--- 2. Pengguna (1 Dev + 16 Admin - 2 per departemen)
--- Password di-hash dengan bcrypt untuk 'admin[dept]' dan 'dev'
+-- 2. Pengguna (1 Super Admin + 1 Admin per departemen)
+-- Semua password: admin
+-- Catatan: ID akun admin sengaja memakai nomor genap agar tetap cocok dengan
+-- created_by di database/seed_dummy.sql.
 INSERT INTO users (id, name, email, password, role, department_id) VALUES
--- Developer (email: dev, password: dev)
-(1, 'Developer', 'dev', '$2y$10$cDD5Gk3v1eK3K2X.5vT9sO1K4x5y6z7A8b9c0d1e2f3g4h5i6j7k8', 'dev', NULL),
+-- Super Admin (pengganti akun dev): admin / admin
+(1, 'Super Admin', 'admin', '$2y$10$2Unlyz9SmK9M4w2SqokLbufbUVxpP1BijS6GN4i5HC9Z1TJGHkRCy', 'dev', NULL),
 
--- HRU (email: admin.hru / admin2.hru, password: adminhru)
-(2, 'Admin HRU 1', 'admin.hru', '$2y$10$cDD5Gk3v1eK3K2X.5vT9sO1K4x5y6z7A8b9c0d1e2f3g4h5i6j7k8', 'admin', 2),
-(3, 'Admin HRU 2', 'admin2.hru', '$2y$10$cDD5Gk3v1eK3K2X.5vT9sO1K4x5y6z7A8b9c0d1e2f3g4h5i6j7k8', 'admin', 2),
+-- HR (admin.hr)
+(2, 'Admin HR', 'admin.hr', '$2y$10$2Unlyz9SmK9M4w2SqokLbufbUVxpP1BijS6GN4i5HC9Z1TJGHkRCy', 'admin', 2),
 
--- AKT (email: admin.akt / admin2.akt, password: adminakt)
-(4, 'Admin AKT 1', 'admin.akt', '$2y$10$cDD5Gk3v1eK3K2X.5vT9sO1K4x5y6z7A8b9c0d1e2f3g4h5i6j7k8', 'admin', 1),
-(5, 'Admin AKT 2', 'admin2.akt', '$2y$10$cDD5Gk3v1eK3K2X.5vT9sO1K4x5y6z7A8b9c0d1e2f3g4h5i6j7k8', 'admin', 1),
+-- Acct (admin.acc)
+(4, 'Admin ACC', 'admin.acc', '$2y$10$2Unlyz9SmK9M4w2SqokLbufbUVxpP1BijS6GN4i5HC9Z1TJGHkRCy', 'admin', 1),
 
--- MAT (email: admin.mat / admin2.mat, password: adminmat)
-(6, 'Admin MAT 1', 'admin.mat', '$2y$10$cDD5Gk3v1eK3K2X.5vT9sO1K4x5y6z7A8b9c0d1e2f3g4h5i6j7k8', 'admin', 3),
-(7, 'Admin MAT 2', 'admin2.mat', '$2y$10$cDD5Gk3v1eK3K2X.5vT9sO1K4x5y6z7A8b9c0d1e2f3g4h5i6j7k8', 'admin', 3),
+-- Material (admin.mat)
+(6, 'Admin MAT', 'admin.mat', '$2y$10$2Unlyz9SmK9M4w2SqokLbufbUVxpP1BijS6GN4i5HC9Z1TJGHkRCy', 'admin', 3),
 
--- EXIM (email: admin.exim / admin2.exim, password: adminexim)
-(8, 'Admin EXIM 1', 'admin.exim', '$2y$10$cDD5Gk3v1eK3K2X.5vT9sO1K4x5y6z7A8b9c0d1e2f3g4h5i6j7k8', 'admin', 4),
-(9, 'Admin EXIM 2', 'admin2.exim', '$2y$10$cDD5Gk3v1eK3K2X.5vT9sO1K4x5y6z7A8b9c0d1e2f3g4h5i6j7k8', 'admin', 4),
+-- Exim (admin.exim)
+(8, 'Admin EXIM', 'admin.exim', '$2y$10$2Unlyz9SmK9M4w2SqokLbufbUVxpP1BijS6GN4i5HC9Z1TJGHkRCy', 'admin', 4),
 
--- SLS (email: admin.sls / admin2.sls, password: adminsls)
-(10, 'Admin SLS 1', 'admin.sls', '$2y$10$cDD5Gk3v1eK3K2X.5vT9sO1K4x5y6z7A8b9c0d1e2f3g4h5i6j7k8', 'admin', 5),
-(11, 'Admin SLS 2', 'admin2.sls', '$2y$10$cDD5Gk3v1eK3K2X.5vT9sO1K4x5y6z7A8b9c0d1e2f3g4h5i6j7k8', 'admin', 5),
+-- Sales (admin.sls)
+(10, 'Admin SLS', 'admin.sls', '$2y$10$2Unlyz9SmK9M4w2SqokLbufbUVxpP1BijS6GN4i5HC9Z1TJGHkRCy', 'admin', 5),
 
--- STP (email: admin.stp / admin2.stp, password: adminstp)
-(12, 'Admin STP 1', 'admin.stp', '$2y$10$cDD5Gk3v1eK3K2X.5vT9sO1K4x5y6z7A8b9c0d1e2f3g4h5i6j7k8', 'admin', 6),
-(13, 'Admin STP 2', 'admin2.stp', '$2y$10$cDD5Gk3v1eK3K2X.5vT9sO1K4x5y6z7A8b9c0d1e2f3g4h5i6j7k8', 'admin', 6),
+-- Prod (admin.prd)
+(12, 'Admin PRD', 'admin.prd', '$2y$10$2Unlyz9SmK9M4w2SqokLbufbUVxpP1BijS6GN4i5HC9Z1TJGHkRCy', 'admin', 6),
 
--- QA (email: admin.qa / admin2.qa, password: adminqa)
-(14, 'Admin QA 1', 'admin.qa', '$2y$10$cDD5Gk3v1eK3K2X.5vT9sO1K4x5y6z7A8b9c0d1e2f3g4h5i6j7k8', 'admin', 7),
-(15, 'Admin QA 2', 'admin2.qa', '$2y$10$cDD5Gk3v1eK3K2X.5vT9sO1K4x5y6z7A8b9c0d1e2f3g4h5i6j7k8', 'admin', 7),
+-- QA (admin.qa)
+(14, 'Admin QA', 'admin.qa', '$2y$10$2Unlyz9SmK9M4w2SqokLbufbUVxpP1BijS6GN4i5HC9Z1TJGHkRCy', 'admin', 7),
 
--- RND (email: admin.rnd / admin2.rnd, password: adminrnd)
-(16, 'Admin RND 1', 'admin.rnd', '$2y$10$cDD5Gk3v1eK3K2X.5vT9sO1K4x5y6z7A8b9c0d1e2f3g4h5i6j7k8', 'admin', 8),
-(17, 'Admin RND 2', 'admin2.rnd', '$2y$10$cDD5Gk3v1eK3K2X.5vT9sO1K4x5y6z7A8b9c0d1e2f3g4h5i6j7k8', 'admin', 8);
+-- RND (admin.rnd)
+(16, 'Admin RND', 'admin.rnd', '$2y$10$2Unlyz9SmK9M4w2SqokLbufbUVxpP1BijS6GN4i5HC9Z1TJGHkRCy', 'admin', 8),
+
+-- IT (admin.it)
+(18, 'Admin IT', 'admin.it', '$2y$10$2Unlyz9SmK9M4w2SqokLbufbUVxpP1BijS6GN4i5HC9Z1TJGHkRCy', 'admin', 9),
+
+-- WorkShop (admin.wks)
+(20, 'Admin WKS', 'admin.wks', '$2y$10$2Unlyz9SmK9M4w2SqokLbufbUVxpP1BijS6GN4i5HC9Z1TJGHkRCy', 'admin', 10);

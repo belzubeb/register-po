@@ -1,7 +1,7 @@
 <?php
 $u = Auth::user();
 $c = function ($k) use ($counts) { return isset($counts[$k]) ? $counts[$k] : 0; };
-$names = ['admin' => 'Dashboard Admin', 'dev' => 'Dashboard Developer'];
+$names = ['admin' => 'Dashboard Admin', 'dev' => 'Dashboard Super Admin'];
 $heading = isset($names[$mode]) ? $names[$mode] : 'Dashboard';
 $without = isset($tanpaBukti) ? (int) $tanpaBukti : 0;
 $bulan = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];

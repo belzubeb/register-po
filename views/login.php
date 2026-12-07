@@ -33,7 +33,7 @@
         </div>
     </div>
     <div class="field"><button type="submit" class="btn p block">Masuk</button></div>
-    <p class="mut small" style="margin:1rem 0 0;text-align:center">Lupa password atau belum punya akun? Hubungi Developer.</p>
+    <p class="mut small" style="margin:1rem 0 0;text-align:center">Lupa password atau belum punya akun? Hubungi Super Admin.</p>
 </form>
 <script>
     (function () {
