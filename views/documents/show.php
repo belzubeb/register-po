@@ -1,9 +1,11 @@
 <?php
 $id = (int) $d['id'];
 $hasNumber = !empty($d['number']);
-$attach = count($attachments);
+$buktiCount = count($attachments);
+$lampiranCount = count($lampiran);
 $isBatal = $d['status'] === 'batal';
-$canDeleteAtt = $can['hapusBukti'] && !($d['status'] === 'closed' && $attach <= 1);
+$canDeleteBukti = $can['hapusBukti'] && !($d['status'] === 'closed' && $buktiCount <= 1);
+$canDeleteLampiran = !empty($can['hapusLampiran']);
 $accept = '.' . implode(',.', Attachment::allowedExt());
 ?>
 <a class="back btn sm" href="<?= e(url('documents')) ?>"><?= icon('back') ?> Kembali ke daftar</a>
@@ -44,7 +46,8 @@ $accept = '.' . implode(',.', Attachment::allowedExt());
                         <div><dt>Faktur pajak</dt><dd><?= !empty($d['tax_invoice_no']) ? e($d['tax_invoice_no']) : '-' ?></dd></div>
                     <?php endif; ?>
                     <div><dt>Dibuat oleh</dt><dd><?= e($d['creator_name']) ?> &middot; <?= e(fmt_dt($d['created_at'])) ?></dd></div>
-                    <div><dt>Bukti tanda tangan</dt><dd><?= $attach > 0 ? $attach . ' berkas' : 'belum ada' ?></dd></div>
+                    <div><dt>Lampiran</dt><dd><?= $lampiranCount > 0 ? $lampiranCount . ' berkas' : 'belum ada' ?></dd></div>
+                    <div><dt>Bukti tanda tangan</dt><dd><?= $buktiCount > 0 ? $buktiCount . ' berkas' : 'belum ada' ?></dd></div>
                 </dl>
             </div>
         </section>
@@ -64,24 +67,24 @@ $accept = '.' . implode(',.', Attachment::allowedExt());
         <section class="card flush">
             <div class="card-h"><h2>Barang</h2></div>
             <div class="card-b"><div class="tw"><table>
-                <thead><tr><th>Barang</th><th class="r">Qty</th><?php if ($can['prices']): ?><th class="r">Harga</th><th class="r">Jumlah</th><?php endif; ?></tr></thead>
+                <thead><tr><th style="width:3rem">No</th><th>Barang</th><th class="r">Qty</th><?php if ($can['prices']): ?><th class="r">Harga</th><th class="r">Jumlah</th><?php endif; ?></tr></thead>
                 <tbody>
-                <?php foreach ($items as $i): ?>
-                    <tr><td><?= e($i['name']) ?></td><td class="r num"><?= e(num($i['qty'])) ?> <?= e($i['unit']) ?></td>
+                <?php foreach ($items as $k => $i): ?>
+                    <tr><td class="num"><?= $k + 1 ?></td><td><?= e($i['name']) ?></td><td class="r num"><?= e(num($i['qty'])) ?> <?= e($i['unit']) ?></td>
                         <?php if ($can['prices']): ?><td class="r num"><?= e(rp($i['price'])) ?></td><td class="r num"><?= e(rp($i['qty'] * $i['price'])) ?></td><?php endif; ?></tr>
                 <?php endforeach; ?>
                 <?php if ($can['prices']): ?>
                     <?php $sub = Document::total($items); $discAmt = Document::discountOf($d, $sub); $ppnAmt = Document::ppnAmount($d, $items); ?>
                     <?php if ($discAmt > 0 || $ppnAmt > 0): ?>
-                        <tr><td colspan="3" class="r">Subtotal</td><td class="r num"><?= e(rp($sub)) ?></td></tr>
+                        <tr><td colspan="4" class="r">Subtotal</td><td class="r num"><?= e(rp($sub)) ?></td></tr>
                         <?php if ($discAmt > 0): ?>
-                            <tr><td colspan="3" class="r">Diskon<?= Document::discountType($d) === 'percent' ? ' (' . e(num(Document::discountValue($d))) . '%)' : '' ?></td><td class="r num">- <?= e(rp($discAmt)) ?></td></tr>
+                            <tr><td colspan="4" class="r">Diskon<?= Document::discountType($d) === 'percent' ? ' (' . e(num(Document::discountValue($d))) . '%)' : '' ?></td><td class="r num">- <?= e(rp($discAmt)) ?></td></tr>
                         <?php endif; ?>
                         <?php if ($ppnAmt > 0): ?>
-                            <tr><td colspan="3" class="r">PPN <?= e(num(Document::ppnPercent($d))) ?>%</td><td class="r num"><?= e(rp($ppnAmt)) ?></td></tr>
+                            <tr><td colspan="4" class="r">PPN <?= e(num(Document::ppnPercent($d))) ?>%</td><td class="r num"><?= e(rp($ppnAmt)) ?></td></tr>
                         <?php endif; ?>
                     <?php endif; ?>
-                    <tr><th colspan="3" class="r">Total</th><th class="r num"><?= e(rp(Document::grandTotal($d, $items))) ?></th></tr>
+                    <tr><th colspan="4" class="r">Total</th><th class="r num"><?= e(rp(Document::grandTotal($d, $items))) ?></th></tr>
                 <?php endif; ?>
                 </tbody>
             </table></div></div>
@@ -100,7 +103,79 @@ $accept = '.' . implode(',.', Attachment::allowedExt());
         <?php endif; ?>
 
         <section class="card">
-            <div class="card-h"><h2>Bukti tanda tangan</h2><span class="mut small"><?= $attach ?> berkas</span></div>
+            <div class="card-h"><h2>Lampiran (mis. Excel ATK)</h2><span class="mut small"><?= $lampiranCount ?> berkas</span></div>
+            <div class="card-b">
+                <?php if (!empty($can['uploadLampiran'])): ?>
+                    <form method="POST" action="<?= e(url('documents/lampiran/upload')) ?>" enctype="multipart/form-data" class="stack" style="margin-bottom:1.25rem"
+                          data-confirm-title="Unggah lampiran?"
+                          data-confirm-message="Pastikan berkas lampiran yang dipilih sudah sesuai."
+                          data-confirm-ok="Ya, unggah"
+                          data-confirm-tone="primary">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="id" value="<?= $id ?>">
+                        <div>
+                            <label for="lampiran">Unggah lampiran</label>
+                            <input id="lampiran" type="file" name="lampiran[]" accept="<?= e($accept) ?>" multiple required>
+                            <div class="hint">
+                                Contoh: Excel PO ATK bulanan. Boleh lebih dari satu berkas. Maksimal <?= e(Attachment::human(Attachment::maxBytes())) ?> per berkas
+                                dan <?= (int) Attachment::maxCount() ?> berkas per jenis.
+                                Jenis: <?= e(strtoupper(implode(', ', Attachment::allowedExt()))) ?>.
+                            </div>
+                        </div>
+                        <div><button type="submit" class="btn p"><?= icon('plus') ?> Unggah lampiran</button></div>
+                    </form>
+                <?php endif; ?>
+
+                <?php if ($lampiran): ?>
+                    <ul class="bk-list">
+                    <?php foreach ($lampiran as $a):
+                        $kindFile = Attachment::kindFile($a);
+                        $prevUrl = e(url('documents/bukti/preview', ['id' => $a['id']]));
+                        $dlUrl = e(url('documents/bukti/download', ['id' => $a['id']]));
+                        $canPrev = !empty($can['downloadBukti']) && $kindFile !== 'file';
+                        $ext = strtoupper(pathinfo((string) $a['original_name'], PATHINFO_EXTENSION));
+                    ?>
+                        <li class="bk">
+                            <?php if ($canPrev): ?>
+                                <button type="button" class="bk-thumb <?= e($kindFile) ?>" data-bk-open data-kind="<?= e($kindFile) ?>" data-src="<?= $prevUrl ?>" data-dl="<?= $dlUrl ?>" data-name="<?= e($a['original_name']) ?>" aria-label="Pratinjau <?= e($a['original_name']) ?>">
+                                    <?php if ($kindFile === 'image'): ?><img src="<?= $prevUrl ?>" alt="" loading="lazy"><?php else: ?><?= icon('file') ?><span><?= e($ext) ?></span><?php endif; ?>
+                                </button>
+                            <?php else: ?>
+                                <span class="bk-thumb file"><?= icon('file') ?><span><?= e($ext ?: 'FILE') ?></span></span>
+                            <?php endif; ?>
+                            <div class="bk-info">
+                                <b title="<?= e($a['original_name']) ?>"><?= e($a['original_name']) ?></b>
+                                <span class="mut small"><?= e(Attachment::human($a['size'])) ?> &middot; <?= e($a['user_name'] ?: '-') ?> &middot; <?= e(fmt_dt($a['uploaded_at'])) ?></span>
+                            </div>
+                            <div class="bk-acts">
+                                <?php if ($canPrev): ?>
+                                    <button type="button" class="btn sm" data-bk-open data-kind="<?= e($kindFile) ?>" data-src="<?= $prevUrl ?>" data-dl="<?= $dlUrl ?>" data-name="<?= e($a['original_name']) ?>"><?= icon('file') ?> Pratinjau</button>
+                                <?php endif; ?>
+                                <?php if (!empty($can['downloadBukti'])): ?>
+                                    <a class="btn sm" href="<?= $dlUrl ?>"><?= icon('down') ?> Unduh</a>
+                                <?php endif; ?>
+                                <?php if ($canDeleteLampiran): ?>
+                                    <form method="POST" action="<?= e(url('documents/bukti/delete')) ?>" style="display:inline"
+                                          data-confirm-title="Hapus lampiran?"
+                                          data-confirm-message="Berkas lampiran yang dihapus tidak dapat dikembalikan."
+                                          data-confirm-ok="Ya, hapus"
+                                          data-confirm-tone="danger">
+                                        <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $a['id'] ?>">
+                                        <button type="submit" class="btn sm d">Hapus</button>
+                                    </form>
+                                <?php endif; ?>
+                            </div>
+                        </li>
+                    <?php endforeach; ?>
+                    </ul>
+                <?php else: ?>
+                    <p class="mut small" style="margin:0">Belum ada lampiran yang diunggah.</p>
+                <?php endif; ?>
+            </div>
+        </section>
+
+        <section class="card">
+            <div class="card-h"><h2>Bukti tanda tangan</h2><span class="mut small"><?= $buktiCount ?> berkas</span></div>
             <div class="card-b">
                 <?php if ($can['upload']): ?>
                     <form method="POST" action="<?= e(url('documents/bukti/upload')) ?>" enctype="multipart/form-data" class="stack" style="margin-bottom:1.25rem"
@@ -115,7 +190,7 @@ $accept = '.' . implode(',.', Attachment::allowedExt());
                             <input id="bukti" type="file" name="bukti[]" accept="<?= e($accept) ?>" multiple required>
                             <div class="hint">
                                 Boleh lebih dari satu berkas. Maksimal <?= e(Attachment::human(Attachment::maxBytes())) ?> per berkas
-                                dan <?= (int) Attachment::maxCount() ?> berkas per dokumen.
+                                dan <?= (int) Attachment::maxCount() ?> berkas per jenis.
                                 Jenis: <?= e(strtoupper(implode(', ', Attachment::allowedExt()))) ?>.
                             </div>
                         </div>
@@ -126,16 +201,16 @@ $accept = '.' . implode(',.', Attachment::allowedExt());
                 <?php if ($attachments): ?>
                     <ul class="bk-list">
                     <?php foreach ($attachments as $a):
-                        $kind = Attachment::kind($a);
+                        $kindFile = Attachment::kindFile($a);
                         $prevUrl = e(url('documents/bukti/preview', ['id' => $a['id']]));
                         $dlUrl = e(url('documents/bukti/download', ['id' => $a['id']]));
-                        $canPrev = !empty($can['downloadBukti']) && $kind !== 'file';
+                        $canPrev = !empty($can['downloadBukti']) && $kindFile !== 'file';
                         $ext = strtoupper(pathinfo((string) $a['original_name'], PATHINFO_EXTENSION));
                     ?>
                         <li class="bk">
                             <?php if ($canPrev): ?>
-                                <button type="button" class="bk-thumb <?= e($kind) ?>" data-bk-open data-kind="<?= e($kind) ?>" data-src="<?= $prevUrl ?>" data-dl="<?= $dlUrl ?>" data-name="<?= e($a['original_name']) ?>" aria-label="Pratinjau <?= e($a['original_name']) ?>">
-                                    <?php if ($kind === 'image'): ?><img src="<?= $prevUrl ?>" alt="" loading="lazy"><?php else: ?><?= icon('file') ?><span><?= e($ext) ?></span><?php endif; ?>
+                                <button type="button" class="bk-thumb <?= e($kindFile) ?>" data-bk-open data-kind="<?= e($kindFile) ?>" data-src="<?= $prevUrl ?>" data-dl="<?= $dlUrl ?>" data-name="<?= e($a['original_name']) ?>" aria-label="Pratinjau <?= e($a['original_name']) ?>">
+                                    <?php if ($kindFile === 'image'): ?><img src="<?= $prevUrl ?>" alt="" loading="lazy"><?php else: ?><?= icon('file') ?><span><?= e($ext) ?></span><?php endif; ?>
                                 </button>
                             <?php else: ?>
                                 <span class="bk-thumb file"><?= icon('file') ?><span><?= e($ext ?: 'FILE') ?></span></span>
@@ -146,12 +221,12 @@ $accept = '.' . implode(',.', Attachment::allowedExt());
                             </div>
                             <div class="bk-acts">
                                 <?php if ($canPrev): ?>
-                                    <button type="button" class="btn sm" data-bk-open data-kind="<?= e($kind) ?>" data-src="<?= $prevUrl ?>" data-dl="<?= $dlUrl ?>" data-name="<?= e($a['original_name']) ?>"><?= icon('file') ?> Pratinjau</button>
+                                    <button type="button" class="btn sm" data-bk-open data-kind="<?= e($kindFile) ?>" data-src="<?= $prevUrl ?>" data-dl="<?= $dlUrl ?>" data-name="<?= e($a['original_name']) ?>"><?= icon('file') ?> Pratinjau</button>
                                 <?php endif; ?>
                                 <?php if (!empty($can['downloadBukti'])): ?>
                                     <a class="btn sm" href="<?= $dlUrl ?>"><?= icon('down') ?> Unduh</a>
                                 <?php endif; ?>
-                                <?php if ($canDeleteAtt): ?>
+                                <?php if ($canDeleteBukti): ?>
                                     <form method="POST" action="<?= e(url('documents/bukti/delete')) ?>" style="display:inline"
                                           data-confirm-title="Hapus bukti tanda tangan?"
                                           data-confirm-message="Berkas bukti yang dihapus tidak dapat dikembalikan."
@@ -192,8 +267,8 @@ $accept = '.' . implode(',.', Attachment::allowedExt());
                     <li class="done"><span class="dot">1</span><div><b>Dibuat</b><div class="mut small"><?= e(fmt_dt($d['created_at'])) ?> &middot; <?= e($d['creator_name']) ?></div></div></li>
                     <li class="<?= $hasNumber ? 'done' : '' ?>"><span class="dot">2</span><div><b>Terbit</b>
                         <div class="mut small"><?= $hasNumber ? e($d['number']) . ' (Rev. ' . (int) $d['revision'] . ')' : 'Belum bernomor' ?></div></div></li>
-                    <li class="<?= $attach > 0 ? 'done' : '' ?>"><span class="dot">3</span><div><b>Bukti tanda tangan</b>
-                        <div class="mut small"><?= $attach > 0 ? $attach . ' berkas diunggah' : 'Belum ada bukti' ?></div></div></li>
+                    <li class="<?= $buktiCount > 0 ? 'done' : '' ?>"><span class="dot">3</span><div><b>Bukti tanda tangan</b>
+                        <div class="mut small"><?= $buktiCount > 0 ? $buktiCount . ' berkas diunggah' : 'Belum ada bukti' ?></div></div></li>
                     <li class="<?= $d['status'] === 'closed' ? 'done' : '' ?>"><span class="dot">4</span><div><b>Selesai</b>
                         <div class="mut small"><?= $d['status'] === 'closed' ? 'Arsip lengkap' : 'Belum ditutup' ?></div></div></li>
                     <?php if ($isBatal): ?>
@@ -345,7 +420,7 @@ $accept = '.' . implode(',.', Attachment::allowedExt());
 </dialog>
 <?php endif; ?>
 
-<?php if ($attachments && !empty($can['downloadBukti'])): ?>
+<?php if (($attachments || $lampiran) && !empty($can['downloadBukti'])): ?>
 <dialog id="bk-dialog" class="modal bk-modal" aria-labelledby="bk-title" closedby="any">
     <div class="modal-h">
         <h1 id="bk-title">Pratinjau bukti</h1>

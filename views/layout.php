@@ -66,7 +66,11 @@ $on = function ($routes) use ($route) { return in_array($route, $routes, true) ?
         <div class="userbox">
             <b><?= e($user['name']) ?></b>
             <span><?= e(Auth::roleLabel($user)) ?><?= $user['dept_code'] ? ' - ' . e($user['dept_code']) : '' ?></span>
-            <form method="POST" action="<?= e(url('logout')) ?>"><?= csrf_field() ?>
+            <form method="POST" action="<?= e(url('logout')) ?>"
+                  data-confirm-title="Keluar dari aplikasi?"
+                  data-confirm-message="Sesi Anda akan diakhiri dan Anda harus masuk kembali."
+                  data-confirm-ok="Ya, keluar"
+                  data-confirm-tone="danger"><?= csrf_field() ?>
                 <button type="submit"><?= icon('out') ?> Keluar</button>
             </form>
         </div>
