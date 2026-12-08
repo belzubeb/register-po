@@ -32,6 +32,9 @@ class Document
     /** Boleh diunggah bukti tanda tangannya. */
     const ATTACHABLE = ['terbit', 'closed'];
 
+    /** Boleh diunggah lampiran pendukung (mis. Excel ATK). */
+    const LAMPIRAN_ATTACHABLE = ['draft', 'terbit', 'closed'];
+
     public static function statusLabel($s) { return isset(self::STATUSES[$s]) ? self::STATUSES[$s] : $s; }
     public static function typeLabel($d) { return $d['type'] === 'PO' ? 'PO' : 'Proposal'; }
 
@@ -43,15 +46,15 @@ class Document
     public static function find($id)
     {
         return DB::one(
-            'SELECT d.*, dp.code AS dept_code, dp.name AS dept_name, rp.code AS rel_code, rp.name AS rel_name,
+            "SELECT d.*, dp.code AS dept_code, dp.name AS dept_name, rp.code AS rel_code, rp.name AS rel_name,
                     cu.name AS creator_name, rd.number AS ref_number,
-                    (SELECT COUNT(*) FROM document_attachments a WHERE a.document_id = d.id) AS attach_count
+                    (SELECT COUNT(*) FROM document_attachments a WHERE a.document_id = d.id AND a.kind = 'bukti') AS attach_count
              FROM documents d
              JOIN departments dp ON dp.id = d.department_id
              LEFT JOIN departments rp ON rp.id = d.related_department_id
              LEFT JOIN users cu ON cu.id = d.created_by
              LEFT JOIN documents rd ON rd.id = d.ref_document_id
-             WHERE d.id = ?',
+             WHERE d.id = ?",
             [$id]
         );
     }
@@ -61,19 +64,139 @@ class Document
         return DB::all('SELECT * FROM document_items WHERE document_id = ? ORDER BY id', [$id]);
     }
 
-    public static function attachments($id)
+    /**
+     * Kosongkan kolom harga/nominal pada HTML body proposal bila pengguna
+     * tidak berhak melihat harga (Policy::seePrices = false).
+     */
+    public static function stripPricesFromHtml($html)
     {
-        return DB::all(
-            'SELECT a.*, u.name AS user_name FROM document_attachments a
-             LEFT JOIN users u ON u.id = a.uploaded_by
-             WHERE a.document_id = ? ORDER BY a.id',
-            [$id]
-        );
+        $html = (string) $html;
+        if (trim($html) === '' || stripos($html, '<table') === false) {
+            return $html;
+        }
+        $prev = libxml_use_internal_errors(true);
+        $doc = new DOMDocument('1.0', 'UTF-8');
+        $doc->loadHTML('<?xml encoding="UTF-8"><div id="__r">' . $html . '</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
+        libxml_clear_errors();
+        libxml_use_internal_errors($prev);
+
+        $root = $doc->getElementById('__r');
+        if (!$root) { return $html; }
+
+        $normHdr = function ($s) {
+            $s = strtolower(trim((string) $s));
+            $s = str_replace('.', '', $s);
+            return preg_replace('/\s+/', ' ', $s);
+        };
+
+        foreach ($root->getElementsByTagName('table') as $tbl) {
+            $rows = [];
+            foreach ($tbl->getElementsByTagName('tr') as $tr) {
+                // Pastikan milik tabel ini (bukan nested table)
+                $p = $tr->parentNode;
+                while ($p && strtolower($p->nodeName) !== 'table') { $p = $p->parentNode; }
+                if ($p === $tbl) { $rows[] = $tr; }
+            }
+            if (!$rows) { continue; }
+
+            $headerRow = $rows[0];
+            foreach ($rows as $r) {
+                if ($r->parentNode && strtolower($r->parentNode->nodeName) === 'thead') {
+                    $headerRow = $r;
+                    break;
+                }
+            }
+
+            $colLabels = [];
+            $colIdx = 0;
+            foreach ($headerRow->childNodes as $cell) {
+                if ($cell->nodeType !== XML_ELEMENT_NODE) { continue; }
+                $tag = strtolower($cell->nodeName);
+                if ($tag !== 'th' && $tag !== 'td') { continue; }
+                $span = max(1, (int) $cell->getAttribute('colspan'));
+                $lbl = $normHdr($cell->textContent);
+                for ($s = 0; $s < $span; $s++) {
+                    $colLabels[$colIdx++] = $lbl;
+                }
+            }
+
+            $hasQtyCol = false;
+            $hasPriceCol = false;
+            foreach ($colLabels as $lbl) {
+                if (in_array($lbl, ['qty', 'kuantitas', 'quantity', 'volume', 'vol'], true)) { $hasQtyCol = true; }
+                if (preg_match('/^(harga|harga satuan|unit price|price|hrg)$/', $lbl)) { $hasPriceCol = true; }
+            }
+
+            $priceCols = [];
+            foreach ($colLabels as $idx => $lbl) {
+                if (preg_match('/^(harga|harga satuan|unit price|price|hrg|total|subtotal|sub total|grand total|amount|jumlah harga|total harga|nominal)$/', $lbl)) {
+                    $priceCols[$idx] = true;
+                } elseif ($lbl === 'jumlah' && ($hasQtyCol || $hasPriceCol)) {
+                    $priceCols[$idx] = true;
+                }
+            }
+
+            foreach ($rows as $r) {
+                if ($r === $headerRow) { continue; }
+                $cells = [];
+                foreach ($r->childNodes as $cell) {
+                    if ($cell->nodeType === XML_ELEMENT_NODE) {
+                        $tag = strtolower($cell->nodeName);
+                        if ($tag === 'th' || $tag === 'td') { $cells[] = $cell; }
+                    }
+                }
+                if (!$cells) { continue; }
+
+                $rowText = $normHdr($r->textContent);
+                $firstText = $normHdr($cells[0]->textContent);
+                $isSummaryRow = (bool) preg_match('/^(total|subtotal|sub total|grand total|ppn|diskon|discount|total biaya)/', $firstText);
+
+                $cIdx = 0;
+                foreach ($cells as $ci => $cell) {
+                    $span = max(1, (int) $cell->getAttribute('colspan'));
+                    $hit = false;
+                    for ($s = 0; $s < $span; $s++) {
+                        if (isset($priceCols[$cIdx + $s])) { $hit = true; break; }
+                    }
+                    if ($hit || ($isSummaryRow && $ci > 0) || (!$priceCols && $span > 1 && $ci === count($cells) - 1 && preg_match('/\d/', $cell->textContent))) {
+                        $cell->textContent = '';
+                    }
+                    $cIdx += $span;
+                }
+                if ($isSummaryRow && count($cells) === 1 && strpos($rowText, 'rp') !== false) {
+                    $cells[0]->textContent = '';
+                }
+            }
+        }
+
+        $out = '';
+        foreach (iterator_to_array($root->childNodes) as $c) { $out .= $doc->saveHTML($c); }
+        return $out;
     }
 
-    public static function attachmentCount($id)
+    public static function attachments($id, $kind = null)
     {
-        $r = DB::one('SELECT COUNT(*) AS c FROM document_attachments WHERE document_id = ?', [$id]);
+        $sql = 'SELECT a.*, u.name AS user_name FROM document_attachments a
+             LEFT JOIN users u ON u.id = a.uploaded_by
+             WHERE a.document_id = ?';
+        $params = [$id];
+        if ($kind !== null) {
+            $sql .= ' AND a.kind = ?';
+            $params[] = $kind;
+        }
+        $sql .= ' ORDER BY a.id';
+        return DB::all($sql, $params);
+    }
+
+    public static function attachmentCount($id, $kind = null)
+    {
+        $sql = 'SELECT COUNT(*) AS c FROM document_attachments WHERE document_id = ?';
+        $params = [$id];
+        if ($kind !== null) {
+            $sql .= ' AND kind = ?';
+            $params[] = $kind;
+        }
+        $r = DB::one($sql, $params);
         return (int) $r['c'];
     }
 
@@ -167,12 +290,12 @@ class Document
     public static function listRows($where, $params, $limit = 50, $offset = 0)
     {
         return DB::all(
-            'SELECT d.*, dp.code AS dept_code, rp.code AS rel_code,
-                    (SELECT COUNT(*) FROM document_attachments a WHERE a.document_id = d.id) AS attach_count
+            "SELECT d.*, dp.code AS dept_code, rp.code AS rel_code,
+                    (SELECT COUNT(*) FROM document_attachments a WHERE a.document_id = d.id AND a.kind = 'bukti') AS attach_count
              FROM documents d
              JOIN departments dp ON dp.id = d.department_id
              LEFT JOIN departments rp ON rp.id = d.related_department_id
-             WHERE ' . $where . ' ORDER BY d.id DESC LIMIT ' . (int) $limit . ' OFFSET ' . (int) $offset,
+             WHERE " . $where . " ORDER BY d.id DESC LIMIT " . (int) $limit . " OFFSET " . (int) $offset,
             $params
         );
     }
@@ -191,7 +314,7 @@ class Document
     {
         $r = DB::one(
             'SELECT COUNT(*) AS c FROM documents d WHERE ' . $where . " AND d.status = 'terbit'
-             AND NOT EXISTS (SELECT 1 FROM document_attachments a WHERE a.document_id = d.id)",
+             AND NOT EXISTS (SELECT 1 FROM document_attachments a WHERE a.document_id = d.id AND a.kind = 'bukti')",
             $params
         );
         return (int) $r['c'];

@@ -81,7 +81,7 @@ class Workflow
     public static function tutup($d, $u)
     {
         self::need($d, ['terbit']);
-        $jumlah = Document::attachmentCount($d['id']);
+        $jumlah = Document::attachmentCount($d['id'], 'bukti');
         if ($jumlah === 0) {
             abort(422, 'Unggah minimal satu bukti tanda tangan sebelum menutup dokumen.');
         }
