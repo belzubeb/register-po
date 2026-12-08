@@ -16,7 +16,7 @@ $steps = [
     3 => ['Isi dokumen', 'Lengkapi, lalu simpan sebagai draft'],
     4 => ['Terbitkan nomor', 'Draft belum bernomor. Terbitkan untuk dapat nomor'],
     5 => ['Cetak dan tanda tangan', 'Setelah Terbit, PDF sudah bisa dipakai'],
-    6 => ['Unggah bukti dan tutup', 'Dokumen selesai setelah ada bukti TTD'],
+    6 => ['Unggah lampiran/bukti, lalu tutup', 'Dokumen selesai setelah ada bukti TTD (lampiran opsional)'],
 ];
 ?>
 <div class="page-h noprint">
@@ -47,16 +47,16 @@ $steps = [
         <div class="gb-fs b"><b>Buat draft</b><span>PO atau Proposal</span></div>
         <div class="gb-fs b"><b>Terbitkan</b><span>Nomor otomatis</span></div>
         <div class="gb-fs b"><b>Cetak dan TTD</b><span>Unduh PDF dulu</span></div>
-        <div class="gb-fs b"><b>Unggah bukti</b><span>Min. 1, maks. 10 berkas</span></div>
+        <div class="gb-fs b"><b>Lampiran / Bukti</b><span>Lampiran sejak Draft; bukti min. 1 untuk Selesai</span></div>
         <div class="gb-fs g"><b>Tutup</b><span>Status Selesai</span></div>
     </div>
     <div class="gb-two">
         <div class="gb-box"><span class="t t-closed">Admin departemen</span>
-            <ul><li>Buat, ubah, terbitkan</li><li>Unggah bukti, tutup</li><li>Revisi dan batalkan</li><li class="mut">Hanya dokumen departemen sendiri</li></ul></div>
+            <ul><li>Buat, ubah, terbitkan</li><li>Unggah lampiran/bukti, tutup</li><li>Revisi dan batalkan</li><li class="mut">Hanya dokumen departemen sendiri</li></ul></div>
         <div class="gb-box"><span class="t t-draft">Super Admin</span>
             <ul><li>Pantau semua departemen</li><li>Buka dan unduh PDF</li><li>Kelola akun, log aktivitas</li><li class="mut">Tidak bisa buat atau ubah dokumen</li></ul></div>
     </div>
-    <div class="gb-note"><b>Penting</b><span>Tidak ada approval di dalam sistem. Tanda tangan dilakukan di luar, lalu buktinya diunggah.</span></div>
+    <div class="gb-note"><b>Penting</b><span>Tidak ada approval di dalam sistem. Tanda tangan dilakukan di luar, lalu buktinya diunggah. Lampiran pendukung (mis. Excel ATK) bisa diunggah sejak Draft.</span></div>
 </section>
 
 <!-- 1 LOGIN -->
