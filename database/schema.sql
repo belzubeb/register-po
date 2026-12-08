@@ -97,6 +97,7 @@ CREATE TABLE document_revisions (
 CREATE TABLE document_attachments (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   document_id INT UNSIGNED NOT NULL,
+  kind VARCHAR(10) NOT NULL DEFAULT 'bukti',      -- bukti | lampiran
   original_name VARCHAR(255) NOT NULL,
   stored_name VARCHAR(120) NOT NULL,
   mime VARCHAR(120) NOT NULL,
@@ -106,6 +107,7 @@ CREATE TABLE document_attachments (
   uploaded_at DATETIME NOT NULL,
   UNIQUE KEY uq_att_stored (stored_name),
   KEY idx_att_doc (document_id),
+  KEY idx_att_doc_kind (document_id, kind),
   CONSTRAINT fk_att_doc FOREIGN KEY (document_id) REFERENCES documents(id) ON DELETE CASCADE,
   CONSTRAINT fk_att_user FOREIGN KEY (uploaded_by) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
