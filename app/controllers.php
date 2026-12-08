@@ -335,7 +335,7 @@ function parse_doc_input($type, $deptId)
     if ($type === 'PRP' && $subject === '') { $errors[] = 'Subjek wajib diisi untuk proposal.'; }
     if ($type === 'PO' && $vendor === '') { $errors[] = 'Vendor wajib diisi untuk PO.'; }
     if (strlen($subject) > 255 || strlen($vendor) > 255) { $errors[] = 'Subjek atau vendor terlalu panjang.'; }
-    $in['subject'] = $type === 'PRP' ? $subject : null;
+    $in['subject'] = $subject !== '' ? $subject : null;
     $in['vendor'] = $type === 'PO' ? $vendor : null;
 
     $addr = trim(str_replace("\r\n", "\n", (string) post('vendor_address')));
@@ -417,7 +417,7 @@ function parse_doc_input($type, $deptId)
             continue;
         }
         if (!is_numeric($qty) || $qty < 0 || !is_numeric($price) || $price < 0) { $errors[] = 'Qty dan harga harus angka dan tidak boleh negatif.'; continue; }
-        if ($unit === '' || strlen($unit) > 20 || strlen($name) > 255) { $errors[] = 'Satuan wajib diisi (maks. 20 karakter), nama barang maks. 255.'; continue; }
+        if ($unit === '' || mb_strlen($unit) > 20 || mb_strlen($name) > 255) { $errors[] = 'Satuan wajib diisi (maks. 20 karakter), nama barang maks. 255.'; continue; }
         $items[] = ['name' => $name, 'qty' => (float) $qty, 'unit' => $unit, 'price' => (float) $price];
     }
     if ($type === 'PO' && !$items) { $errors[] = 'Isi minimal satu barang.'; }
@@ -426,6 +426,7 @@ function parse_doc_input($type, $deptId)
         $discAmt = $in['discount_type'] === 'percent' ? ($subtotal * ($in['discount'] / 100)) : $in['discount'];
         if ($discAmt - $subtotal > 0.00001) { $errors[] = 'Diskon tidak boleh lebih besar dari subtotal barang.'; }
     }
+
     return [$in, array_values(array_unique($errors)), $items];
 }
 function insert_items($docId, $items)
@@ -456,6 +457,23 @@ function documents_store()
         Document::log($id, $u['id'], 'Dibuat (draft)');
         return $id;
     });
+
+    // Lampiran opsional saat buat draft.
+    $files = Attachment::incoming('lampiran');
+    if ($files) {
+        $d = Document::find($id);
+        if ($d && Policy::uploadLampiran($u, $d)) {
+            $saved = 0; $errs = [];
+            foreach ($files as $f) {
+                try { Attachment::store($d, $f, $u, Attachment::KIND_LAMPIRAN); $saved++; }
+                catch (RuntimeException $e) { $errs[] = basename((string) (isset($f['name'])?$f['name']:'Berkas')) . ': ' . $e->getMessage(); }
+                catch (Throwable $e) { error_log('Upload lampiran gagal: ' . (string) $e); $errs[] = basename((string) (isset($f['name'])?$f['name']:'Berkas')) . ': gagal disimpan.'; }
+            }
+            foreach ($errs as $m) { flash_set('errors', $m); }
+            if ($saved > 0) { flash_set('ok', $saved . ' lampiran berhasil diunggah.'); }
+        }
+    }
+
     flash_set('ok', 'Draft tersimpan. Periksa isinya, lalu klik Terbitkan untuk mendapat nomor.');
     redirect('documents/show', ['id' => $id]);
 }
@@ -476,6 +494,22 @@ function documents_update()
         insert_items($d['id'], $items);
         Document::log($d['id'], $u['id'], 'Diubah');
     });
+
+    $files = Attachment::incoming('lampiran');
+    if ($files) {
+        $fresh = Document::find($d['id']);
+        if ($fresh && Policy::uploadLampiran($u, $fresh)) {
+            $saved = 0; $errs = [];
+            foreach ($files as $f) {
+                try { Attachment::store($fresh, $f, $u, Attachment::KIND_LAMPIRAN); $saved++; }
+                catch (RuntimeException $e) { $errs[] = basename((string) (isset($f['name'])?$f['name']:'Berkas')) . ': ' . $e->getMessage(); }
+                catch (Throwable $e) { error_log('Upload lampiran gagal: ' . (string) $e); $errs[] = basename((string) (isset($f['name'])?$f['name']:'Berkas')) . ': gagal disimpan.'; }
+            }
+            foreach ($errs as $m) { flash_set('errors', $m); }
+            if ($saved > 0) { flash_set('ok', $saved . ' lampiran berhasil diunggah.'); }
+        }
+    }
+
     flash_set('ok', 'Perubahan tersimpan.');
     redirect('documents/show', ['id' => $d['id']]);
 }
@@ -501,7 +535,8 @@ function documents_show()
         'w5' => Document::w5($d),
         'bodyHtml' => Policy::seePrices($u, $d) ? Document::bodyHtml($d, $items) : '',
         'derived' => DB::all('SELECT id, number FROM documents WHERE ref_document_id = ?', [$d['id']]),
-        'attachments' => Document::attachments($d['id']),
+        'attachments' => Document::attachments($d['id'], 'bukti'),
+        'lampiran'    => Document::attachments($d['id'], 'lampiran'),
         'revisions' => DB::all('SELECT r.*, u.name AS user_name FROM document_revisions r LEFT JOIN users u ON u.id = r.created_by WHERE r.document_id = ? ORDER BY r.revision DESC', [$d['id']]),
         // Log aktivitas hanya ditampilkan untuk Developer.
         'logs' => Policy::lihatAktivitas($u)
@@ -509,19 +544,21 @@ function documents_show()
             : [],
         'showLog' => Policy::lihatAktivitas($u),
         'can' => [
-            'view'      => Policy::view($u, $d),
-            'update'    => Policy::update($u, $d),
-            'delete'    => Policy::delete($u, $d),
-            'terbitkan' => Policy::terbitkan($u, $d),
-            'batalkan'  => Policy::batalkan($u, $d),
-            'tutup'     => Policy::tutup($u, $d),
-            'revisi'    => Policy::revisi($u, $d),
-            'reopen'    => Policy::bukaKembali($u, $d),
-            'upload'        => Policy::uploadBukti($u, $d),
-            'hapusBukti'    => Policy::hapusBukti($u, $d),
-            'download'      => Policy::download($u, $d),
-            'downloadBukti' => Policy::downloadBukti($u, $d),
-            'prices'        => Policy::seePrices($u, $d),
+            'view'           => Policy::view($u, $d),
+            'update'         => Policy::update($u, $d),
+            'delete'         => Policy::delete($u, $d),
+            'terbitkan'      => Policy::terbitkan($u, $d),
+            'batalkan'       => Policy::batalkan($u, $d),
+            'tutup'          => Policy::tutup($u, $d),
+            'revisi'         => Policy::revisi($u, $d),
+            'reopen'         => Policy::bukaKembali($u, $d),
+            'upload'         => Policy::uploadBukti($u, $d),
+            'hapusBukti'     => Policy::hapusBukti($u, $d),
+            'uploadLampiran' => Policy::uploadLampiran($u, $d),
+            'hapusLampiran'  => Policy::hapusLampiran($u, $d),
+            'download'       => Policy::download($u, $d),
+            'downloadBukti'  => Policy::downloadBukti($u, $d),
+            'prices'         => Policy::seePrices($u, $d),
         ],
     ]);
 }
@@ -553,7 +590,7 @@ function documents_tutup()
 {
     $d = load_doc(post('id', 0));
     authorize('tutup', $d);
-    if (Document::attachmentCount($d['id']) === 0) {
+    if (Document::attachmentCount($d['id'], 'bukti') === 0) {
         flash_set('errors', 'Unggah minimal satu bukti tanda tangan sebelum menutup dokumen.');
         redirect('documents/show', ['id' => $d['id']]);
     }
@@ -594,11 +631,13 @@ function documents_bukakembali()
 function pdf_view_data($d)
 {
     $items = Document::items($d['id']);
+    $u = Auth::user();
     return [
         'd' => $d,
         'items' => $items,
         'w5' => Document::w5($d),
         'bodyHtml' => Document::bodyHtml($d, $items),
+        'showPrices' => $u ? Policy::seePrices($u, $d) : false,
     ];
 }
 
@@ -637,7 +676,7 @@ function documents_download()
     render('pdf', $data + ['print' => true], null);
 }
 
-/* ---------- bukti tanda tangan ---------- */
+/* ---------- bukti tanda tangan & lampiran ---------- */
 function documents_bukti_upload()
 {
     $d = load_doc(post('id', 0));
@@ -654,7 +693,7 @@ function documents_bukti_upload()
     $errors = [];
     foreach ($files as $f) {
         try {
-            Attachment::store($d, $f, $u);
+            Attachment::store($d, $f, $u, Attachment::KIND_BUKTI);
             $saved++;
         } catch (RuntimeException $e) {
             $label = isset($f['name']) ? basename((string) $f['name']) : 'Berkas';
@@ -673,21 +712,147 @@ function documents_bukti_upload()
     redirect('documents/show', ['id' => $d['id']]);
 }
 
+
+/** Preview import Excel (.xlsx) untuk disisipkan ke editor proposal -> JSON. */
+function documents_xlsx_preview()
+{
+    $u = Auth::user();
+    if (!$u) { json_out(['ok' => false, 'error' => 'Sesi berakhir. Muat ulang halaman.'], 401); return; }
+
+    if (!isset($_FILES['xlsx']) || !is_array($_FILES['xlsx'])) {
+        json_out(['ok' => false, 'error' => 'File .xlsx belum dipilih.']); return;
+    }
+    $f = $_FILES['xlsx'];
+    $err = isset($f['error']) ? (int) $f['error'] : UPLOAD_ERR_NO_FILE;
+    if ($err === UPLOAD_ERR_NO_FILE) { json_out(['ok' => false, 'error' => 'File .xlsx belum dipilih.']); return; }
+    if ($err !== UPLOAD_ERR_OK) { json_out(['ok' => false, 'error' => 'Upload gagal (kode ' . $err . ').']); return; }
+    $size = isset($f['size']) ? (int) $f['size'] : 0;
+    if ($size <= 0) { json_out(['ok' => false, 'error' => 'File kosong.']); return; }
+    if ($size > XlsxImport::maxBytes()) { json_out(['ok' => false, 'error' => 'Ukuran file melebihi batas 5 MB.']); return; }
+
+    $name = isset($f['name']) ? (string) $f['name'] : 'barang.xlsx';
+    $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+    if ($ext !== 'xlsx') { json_out(['ok' => false, 'error' => 'Format harus .xlsx (Excel).']); return; }
+    if (!is_uploaded_file($f['tmp_name'])) { json_out(['ok' => false, 'error' => 'File upload tidak valid.']); return; }
+
+    if (class_exists('finfo')) {
+        $fi = new finfo(FILEINFO_MIME_TYPE);
+        $mime = strtolower((string) $fi->file($f['tmp_name']));
+        $ok = ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/zip', 'application/x-zip-compressed', 'application/octet-stream'];
+        if (!in_array($mime, $ok, true) && strpos($mime, 'spreadsheet') === false) {
+            json_out(['ok' => false, 'error' => 'Tipe file tidak dikenali sebagai .xlsx (' . $mime . ').']); return;
+        }
+    }
+
+    list($rows, $errors, $meta) = XlsxImport::parseItems($f['tmp_name']);
+    if (!empty($meta['fatal'])) {
+        json_out(['ok' => false, 'error' => $errors ? implode(' ', $errors) : 'File tidak bisa dibaca.']);
+        return;
+    }
+
+    json_out([
+        'ok' => true,
+        'rows' => $rows,
+        'errors' => $errors,
+        'skipped' => isset($meta['skipped']) ? (int) $meta['skipped'] : 0,
+        'truncated' => !empty($meta['truncated']),
+        'total' => count($rows),
+    ]);
+}
+
+/** Ambil isi HTML proposal rujukan untuk ditarik ke form PO (menghormati Policy::view dan Policy::seePrices). */
+function documents_ref_body()
+{
+    $u = Auth::user();
+    if (!$u) { json_out(['ok' => false, 'error' => 'Sesi berakhir. Muat ulang halaman.'], 401); return; }
+
+    $id = isset($_GET['id']) ? (int) $_GET['id'] : 0;
+    $d = Document::find($id);
+    if (!$d || $d['type'] !== 'PRP' || $d['status'] === 'batal') {
+        json_out(['ok' => false, 'error' => 'Proposal rujukan tidak ditemukan.'], 404);
+        return;
+    }
+    if (!Policy::view($u, $d)) {
+        json_out(['ok' => false, 'error' => 'Anda tidak memiliki izin mengakses proposal ini.'], 403);
+        return;
+    }
+
+    $items = Document::items($d['id']);
+    $html = Document::bodyHtml($d, $items);
+    $canSeePrices = Policy::seePrices($u, $d);
+    if (!$canSeePrices) {
+        $html = Document::stripPricesFromHtml($html);
+    }
+
+    json_out([
+        'ok' => true,
+        'id' => (int) $d['id'],
+        'number' => (string) ($d['number'] ?: 'Draft'),
+        'subject' => (string) ($d['subject'] ?? ''),
+        'body_html' => $html,
+        'can_see_prices' => $canSeePrices,
+    ]);
+}
+
+function json_out($data, $status = 200)
+{
+    http_response_code($status);
+    header('Content-Type: application/json; charset=UTF-8');
+    echo json_encode($data, JSON_UNESCAPED_UNICODE);
+    exit;
+}
+function documents_lampiran_upload()
+{
+    $d = load_doc(post('id', 0));
+    authorize('uploadLampiran', $d);
+    $u = Auth::user();
+
+    $files = Attachment::incoming('lampiran');
+    if (!$files) {
+        flash_set('errors', 'Pilih minimal satu berkas lampiran.');
+        redirect('documents/show', ['id' => $d['id']]);
+    }
+
+    $saved = 0;
+    $errors = [];
+    foreach ($files as $f) {
+        try {
+            Attachment::store($d, $f, $u, Attachment::KIND_LAMPIRAN);
+            $saved++;
+        } catch (RuntimeException $e) {
+            $label = isset($f['name']) ? basename((string) $f['name']) : 'Berkas';
+            $errors[] = $label . ': ' . $e->getMessage();
+        } catch (Throwable $e) {
+            error_log('Upload lampiran gagal: ' . (string) $e);
+            $label = isset($f['name']) ? basename((string) $f['name']) : 'Berkas';
+            $errors[] = $label . ': gagal disimpan karena kesalahan server.';
+        }
+    }
+
+    foreach ($errors as $m) { flash_set('errors', $m); }
+    if ($saved > 0) {
+        flash_set('ok', $saved . ' lampiran berhasil diunggah.');
+    }
+    redirect('documents/show', ['id' => $d['id']]);
+}
+
 function documents_bukti_download()
 {
     $att = Attachment::find(isset($_GET['id']) ? $_GET['id'] : 0);
-    if (!$att) { abort(404, 'Berkas bukti tidak ditemukan.'); }
+    if (!$att) { abort(404, 'Berkas tidak ditemukan.'); }
     $d = load_doc($att['document_id']);
     authorize('downloadBukti', $d);
     $path = Attachment::path($att);
-    if ($path === null) { abort(404, 'Berkas bukti tidak ditemukan di server.'); }
+    if ($path === null) { abort(404, 'Berkas tidak ditemukan di server.'); }
 
-    Document::log($d['id'], Auth::user()['id'], 'Bukti diunduh', $att['original_name']);
+    $kind = isset($att['kind']) ? Attachment::normalizeKind($att['kind']) : Attachment::KIND_BUKTI;
+    $label = Attachment::labelKind($kind);
+    Document::log($d['id'], Auth::user()['id'], $label . ' diunduh', $att['original_name']);
 
     $name = (string) $att['original_name'];
     $fallback = preg_replace('/[^\x20-\x7E]/', '_', $name);
     $fallback = str_replace(['"', '\\', "\r", "\n"], '_', $fallback);
-    if ($fallback === '') { $fallback = 'bukti'; }
+    if ($fallback === '') { $fallback = $kind; }
 
     header('Content-Type: ' . ($att['mime'] ?: 'application/octet-stream'));
     header('X-Content-Type-Options: nosniff');
@@ -699,23 +864,24 @@ function documents_bukti_download()
     exit;
 }
 
-/** Pratinjau bukti di browser (inline). Hanya PDF dan gambar; jenis lain tetap lewat unduh. */
+/** Pratinjau berkas di browser (inline). Hanya PDF dan gambar; jenis lain tetap lewat unduh. */
 function documents_bukti_preview()
 {
     $att = Attachment::find(isset($_GET['id']) ? $_GET['id'] : 0);
-    if (!$att) { abort(404, 'Berkas bukti tidak ditemukan.'); }
+    if (!$att) { abort(404, 'Berkas tidak ditemukan.'); }
     $d = load_doc($att['document_id']);
     authorize('downloadBukti', $d);
     if (!Attachment::previewable($att)) {
         abort(415, 'Jenis berkas ini tidak bisa dipratinjau. Silakan unduh berkasnya.');
     }
     $path = Attachment::path($att);
-    if ($path === null) { abort(404, 'Berkas bukti tidak ditemukan di server.'); }
+    if ($path === null) { abort(404, 'Berkas tidak ditemukan di server.'); }
 
+    $kind = isset($att['kind']) ? Attachment::normalizeKind($att['kind']) : Attachment::KIND_BUKTI;
     $name = (string) $att['original_name'];
     $fallback = preg_replace('/[^\x20-\x7E]/', '_', $name);
     $fallback = str_replace(['"', '\\', "\r", "\n"], '_', $fallback);
-    if ($fallback === '') { $fallback = 'bukti'; }
+    if ($fallback === '') { $fallback = $kind; }
 
     header('Content-Type: ' . $att['mime']);
     header('X-Content-Type-Options: nosniff');
@@ -735,17 +901,22 @@ function documents_bukti_preview()
 function documents_bukti_delete()
 {
     $att = Attachment::find(post('id', 0));
-    if (!$att) { abort(404, 'Berkas bukti tidak ditemukan.'); }
+    if (!$att) { abort(404, 'Berkas tidak ditemukan.'); }
     $d = load_doc($att['document_id']);
-    authorize('hapusBukti', $d);
+    $kind = isset($att['kind']) ? Attachment::normalizeKind($att['kind']) : Attachment::KIND_BUKTI;
 
-    if ($d['status'] === 'closed' && Document::attachmentCount($d['id']) <= 1) {
-        flash_set('errors', 'Dokumen closed harus menyisakan minimal satu bukti tanda tangan.');
-        redirect('documents/show', ['id' => $d['id']]);
+    if ($kind === Attachment::KIND_LAMPIRAN) {
+        authorize('hapusLampiran', $d);
+    } else {
+        authorize('hapusBukti', $d);
+        if ($d['status'] === 'closed' && Document::attachmentCount($d['id'], 'bukti') <= 1) {
+            flash_set('errors', 'Dokumen closed harus menyisakan minimal satu bukti tanda tangan.');
+            redirect('documents/show', ['id' => $d['id']]);
+        }
     }
 
     Attachment::delete($att, Auth::user());
-    flash_set('ok', 'Bukti tanda tangan dihapus.');
+    flash_set('ok', Attachment::labelKind($kind) . ' dihapus.');
     redirect('documents/show', ['id' => $d['id']]);
 }
 
@@ -930,3 +1101,8 @@ function akun_password()
     flash_set('ok', 'Password berhasil diganti.');
     redirect('akun');
 }
+
+
+
+
+
