@@ -351,6 +351,23 @@ main {
   width: 100%
 }
 
+.btn:disabled,
+button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+  filter: grayscale(.2)
+}
+
+.btn:disabled:hover {
+  background: var(--surface);
+  color: var(--ink)
+}
+
+.btn.p:disabled:hover {
+  background: var(--brand);
+  color: #fff
+}
+
 /* Cards & layout */
 .card {
   background: var(--surface);
@@ -673,9 +690,16 @@ input:disabled {
 
 .it {
   display: grid;
-  grid-template-columns: minmax(0, 3fr) 6rem 6rem minmax(0, 1.3fr) 2.6rem;
+  grid-template-columns: 2.5rem minmax(0, 3fr) 6rem 6rem minmax(0, 1.3fr) 2.6rem;
   gap: .5rem;
-  margin-bottom: .5rem
+  margin-bottom: .5rem;
+  align-items: center
+}
+
+.it-no {
+  text-align: center;
+  color: var(--ink-3);
+  font-weight: 600
 }
 
 .form-actions {
@@ -953,11 +977,20 @@ body.login {
   }
 
   .it {
-    grid-template-columns: 1fr 1fr
+    grid-template-columns: 2.2rem 1fr 1fr
   }
 
-  .it input:first-child {
-    grid-column: 1/-1
+  .it.head {
+    display: none
+  }
+
+  .it .it-no {
+    grid-column: 1;
+    text-align: left
+  }
+
+  .it input[name$="[name]"] {
+    grid-column: 2/-1
   }
 
   th,
@@ -1379,6 +1412,86 @@ dialog.modal {
 
 dialog.modal.wide {
   width: min(36rem, calc(100vw - 2rem))
+}
+
+dialog.modal.modal-xl {
+  width: min(64rem, calc(100vw - 2rem))
+}
+
+[hidden] {
+  display: none !important
+}
+
+/* Impor xlsx & pemetaan PO dari proposal */
+.table-scroll {
+  overflow: auto;
+  max-block-size: min(55vh, 460px);
+  border: 1px solid var(--line);
+  border-radius: .5rem
+}
+.table-scroll table {
+  border-collapse: separate;
+  border-spacing: 0
+}
+.table-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #FAFBFD;
+  border-bottom: 1px solid var(--line)
+}
+#xlsx-preview-table-wrap tr[data-err="1"] td {
+  background: #FEF2F2
+}
+.po-map-tbl th,
+.po-map-tbl td {
+  padding: .4rem .5rem;
+  vertical-align: top
+}
+.po-map-hdr {
+  font-size: .74rem;
+  color: var(--ink-2);
+  margin-bottom: .3rem;
+  white-space: nowrap
+}
+.po-map-col-sel {
+  min-height: 2rem;
+  padding: .2rem .4rem;
+  font-size: .82rem;
+  min-width: 6.5rem
+}
+.po-map-cell {
+  min-height: 2rem;
+  padding: .2rem .4rem;
+  font-size: .84rem;
+  min-width: 5rem
+}
+.po-map-cell.cell-err {
+  border-color: var(--bad);
+  background: var(--bad-bg)
+}
+.po-map-tbl tr.is-skip td {
+  opacity: .5
+}
+.po-map-mode {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+  margin-right: auto;
+  font-size: .88rem
+}
+.po-map-mode label {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  margin: 0;
+  font-weight: 500;
+  cursor: pointer
+}
+.po-map-mode input {
+  width: auto;
+  min-height: 0
 }
 
 dialog.modal[open] {
