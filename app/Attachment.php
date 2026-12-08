@@ -1,6 +1,6 @@
 <?php
 /**
- * Bukti tanda tangan (lampiran dokumen).
+ * Bukti tanda tangan / lampiran dokumen.
  *
  * Berkas fisik disimpan di luar folder public (default storage/attachments)
  * dengan nama acak, jadi tidak bisa diakses langsung lewat URL maupun dieksekusi.
@@ -8,12 +8,25 @@
  */
 class Attachment
 {
+    const KIND_BUKTI = 'bukti';
+    const KIND_LAMPIRAN = 'lampiran';
+
     /** Ekstensi berbahaya: ditolak walau hanya muncul di tengah nama (mis. evil.php.pdf). */
     const DANGEROUS = [
         'php', 'php3', 'php4', 'php5', 'php7', 'phtml', 'phar', 'phps', 'pht', 'inc',
         'html', 'htm', 'xhtml', 'js', 'mjs', 'exe', 'sh', 'bat', 'cmd', 'com', 'scr',
         'vbs', 'ps1', 'jar', 'war', 'asp', 'aspx', 'jsp', 'cgi', 'pl', 'py', 'rb', 'svg',
     ];
+
+    public static function normalizeKind($kind)
+    {
+        return $kind === self::KIND_LAMPIRAN ? self::KIND_LAMPIRAN : self::KIND_BUKTI;
+    }
+
+    public static function labelKind($kind)
+    {
+        return self::normalizeKind($kind) === self::KIND_LAMPIRAN ? 'Lampiran' : 'Bukti tanda tangan';
+    }
 
     private static function cfg($key, $default)
     {
@@ -98,7 +111,7 @@ class Attachment
         $n = str_replace("\0", '', (string) $name);
         $n = basename(str_replace('\\', '/', $n));
         $n = trim($n);
-        if ($n === '' || $n === '.' || $n === '..') { $n = 'bukti'; }
+        if ($n === '' || $n === '.' || $n === '..') { $n = 'lampiran'; }
         if (function_exists('mb_substr')) { $n = mb_substr($n, 0, 255); } else { $n = substr($n, 0, 255); }
         return $n;
     }
@@ -109,13 +122,13 @@ class Attachment
         $dir = self::dir();
         if (!is_dir($dir)) {
             if (!@mkdir($dir, 0755, true) && !is_dir($dir)) {
-                throw new RuntimeException('Folder penyimpanan bukti tidak bisa dibuat.');
+                throw new RuntimeException('Folder penyimpanan berkas tidak bisa dibuat.');
             }
         }
         $ht = $dir . '/.htaccess';
         if (!is_file($ht)) {
             @file_put_contents($ht,
-                "# Tolak akses langsung ke berkas bukti\n"
+                "# Tolak akses langsung ke berkas lampiran/bukti\n"
                 . "<IfModule mod_authz_core.c>\nRequire all denied\n</IfModule>\n"
                 . "<IfModule !mod_authz_core.c>\nDeny from all\n</IfModule>\n");
         }
@@ -125,13 +138,16 @@ class Attachment
     }
 
     /**
-     * Simpan satu berkas bukti.
+     * Simpan satu berkas (bukti atau lampiran).
      *
      * @throws RuntimeException pesan siap tampil ke pengguna
      * @return int id baris document_attachments
      */
-    public static function store($doc, $file, $user)
+    public static function store($doc, $file, $user, $kind = 'bukti')
     {
+        $kind = self::normalizeKind($kind);
+        $label = self::labelKind($kind);
+
         if (!is_array($file) || !isset($file['tmp_name'])) {
             throw new RuntimeException('Berkas tidak ditemukan.');
         }
@@ -144,11 +160,11 @@ class Attachment
         if ($size > self::maxBytes()) {
             throw new RuntimeException('Ukuran berkas melebihi batas ' . self::human(self::maxBytes()) . '.');
         }
-        if (Document::attachmentCount($doc['id']) >= self::maxCount()) {
-            throw new RuntimeException('Jumlah bukti sudah mencapai batas ' . self::maxCount() . ' berkas.');
+        if (Document::attachmentCount($doc['id'], $kind) >= self::maxCount()) {
+            throw new RuntimeException('Jumlah ' . strtolower($label) . ' sudah mencapai batas ' . self::maxCount() . ' berkas.');
         }
 
-        $original = self::cleanName(isset($file['name']) ? $file['name'] : 'bukti');
+        $original = self::cleanName(isset($file['name']) ? $file['name'] : $kind);
         $ext = strtolower(pathinfo($original, PATHINFO_EXTENSION));
         $allowed = self::allowedExt();
         if ($ext === '' || !in_array($ext, $allowed, true)) {
@@ -182,17 +198,17 @@ class Attachment
         if ($sha === false) { $sha = ''; }
 
         try {
-            $id = DB::tx(function () use ($doc, $original, $stored, $mime, $size, $sha, $user) {
+            $id = DB::tx(function () use ($doc, $kind, $label, $original, $stored, $mime, $size, $sha, $user) {
                 DB::one('SELECT id FROM documents WHERE id = ? FOR UPDATE', [$doc['id']]);
-                if (Document::attachmentCount($doc['id']) >= self::maxCount()) {
-                    throw new RuntimeException('Jumlah bukti sudah mencapai batas ' . self::maxCount() . ' berkas.');
+                if (Document::attachmentCount($doc['id'], $kind) >= self::maxCount()) {
+                    throw new RuntimeException('Jumlah ' . strtolower($label) . ' sudah mencapai batas ' . self::maxCount() . ' berkas.');
                 }
                 $id = DB::insert(
-                    'INSERT INTO document_attachments (document_id, original_name, stored_name, mime, size, sha256, uploaded_by, uploaded_at)
-                     VALUES (?,?,?,?,?,?,?,?)',
-                    [$doc['id'], $original, $stored, $mime, $size, $sha, $user['id'], now_sql()]
+                    'INSERT INTO document_attachments (document_id, kind, original_name, stored_name, mime, size, sha256, uploaded_by, uploaded_at)
+                     VALUES (?,?,?,?,?,?,?,?,?)',
+                    [$doc['id'], $kind, $original, $stored, $mime, $size, $sha, $user['id'], now_sql()]
                 );
-                Document::log($doc['id'], $user['id'], 'Bukti diunggah', $original . ' (' . self::human($size) . ')');
+                Document::log($doc['id'], $user['id'], $label . ' diunggah', $original . ' (' . self::human($size) . ')');
                 return $id;
             });
         } catch (Throwable $e) {
@@ -207,7 +223,7 @@ class Attachment
     const PREVIEW_MIME = ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'];
 
     /** 'pdf' | 'image' | 'file' - dipakai tampilan untuk memilih ikon dan tombol pratinjau. */
-    public static function kind($att)
+    public static function kindFile($att)
     {
         $m = strtolower((string) (isset($att['mime']) ? $att['mime'] : ''));
         if ($m === 'application/pdf') { return 'pdf'; }
@@ -215,7 +231,10 @@ class Attachment
         return 'file';
     }
 
-    public static function previewable($att) { return self::kind($att) !== 'file'; }
+    /** Alias BC untuk pemanggil lama. */
+    public static function kind($att) { return self::kindFile($att); }
+
+    public static function previewable($att) { return self::kindFile($att) !== 'file'; }
 
     public static function find($id)
     {
@@ -245,9 +264,11 @@ class Attachment
     public static function delete($att, $user)
     {
         $path = self::path($att);
-        DB::tx(function () use ($att, $user) {
+        $kind = isset($att['kind']) ? self::normalizeKind($att['kind']) : self::KIND_BUKTI;
+        $label = self::labelKind($kind);
+        DB::tx(function () use ($att, $user, $label) {
             DB::run('DELETE FROM document_attachments WHERE id = ?', [(int) $att['id']]);
-            Document::log($att['document_id'], $user['id'], 'Bukti dihapus', $att['original_name']);
+            Document::log($att['document_id'], $user['id'], $label . ' dihapus', $att['original_name']);
         });
         // Hapus fisik setelah catatan database berhasil; kalau gagal, berkas
         // hanya menjadi yatim di storage, bukan record tanpa berkas.
