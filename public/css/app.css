@@ -911,6 +911,47 @@ details.sub-form > form {
   font-variant-numeric: tabular-nums
 }
 
+.sum-rows {
+  display: grid;
+  gap: .45rem;
+  margin: .25rem 0 0
+}
+
+.sum-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  font-size: .88rem
+}
+
+.sum-row span {
+  color: var(--ink-3)
+}
+
+.sum-row strong {
+  font-variant-numeric: tabular-nums;
+  text-align: right
+}
+
+.sum-row.total-row {
+  margin-top: .35rem;
+  padding-top: .55rem;
+  border-top: 1px solid var(--line);
+  font-size: .95rem;
+  font-weight: 700
+}
+
+.sum-row.total-row span {
+  color: var(--ink);
+  font-weight: 700
+}
+
+.sum-row.total-row strong {
+  font-size: 1.35rem;
+  color: var(--brand)
+}
+
 /* Login */
 body.login {
   display: grid;

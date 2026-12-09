@@ -205,7 +205,18 @@ $backUrl = $d ? url('documents/show', ['id' => $d['id']]) : url('documents');
             <section class="card sticky">
                 <div class="card-h"><h2>Ringkasan</h2></div>
                 <div class="card-b stack">
-                    <div class="po-only"><span class="mut small">Total (setelah diskon &amp; PPN)</span><div class="total" id="total">Rp 0</div></div>
+                    <div class="po-only">
+                        <p class="mut small" style="margin:0">Rincian biaya dihitung otomatis dari daftar barang.</p>
+                        <div class="sum-rows" id="po-summary">
+                            <div class="sum-row"><span>Jumlah item</span><strong id="sum-items">0 item</strong></div>
+                            <div class="sum-row"><span>Total qty</span><strong id="sum-qty">0</strong></div>
+                            <div class="sum-row"><span>Subtotal</span><strong id="sum-subtotal">Rp 0</strong></div>
+                            <div class="sum-row" id="sum-discount-row"><span id="sum-discount-label">Diskon</span><strong id="sum-discount">Rp 0</strong></div>
+                            <div class="sum-row"><span>Setelah diskon</span><strong id="sum-after">Rp 0</strong></div>
+                            <div class="sum-row" id="sum-ppn-row"><span id="sum-ppn-label">PPN</span><strong id="sum-ppn">Rp 0</strong></div>
+                            <div class="sum-row total-row"><span>Total akhir</span><strong id="total">Rp 0</strong></div>
+                        </div>
+                    </div>
                     <p class="hint" style="margin:0"><span class="req" aria-hidden="true">*</span> wajib diisi. Simpan dulu sebagai draft; nomor baru dibuat saat Anda klik <b>Terbitkan</b> di halaman detail.</p>
                     <div class="form-actions">
                         <button type="submit" class="btn p"><?= $d && $d['number'] ? 'Simpan perubahan' : 'Simpan draft' ?></button>
@@ -245,11 +256,25 @@ $backUrl = $d ? url('documents/show', ['id' => $d['id']]) : url('documents');
     }
     function numValue(v) { var x = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isNaN(x) ? 0 : x; }
     function moneyValue(el) { return el ? (parseFloat(onlyDigits(el.value)) || 0) : 0; }
+    function setText(id, value) { var el = document.getElementById(id); if (el) { el.textContent = value; } }
+    function fmtQty(v) {
+        var n = Number(v);
+        if (!isFinite(n)) { return '0'; }
+        return n.toLocaleString('id-ID', { maximumFractionDigits: 2 });
+    }
     function recalc() {
-        var s = 0;
+        var s = 0, itemCount = 0, qtyTotal = 0;
         document.querySelectorAll('#items .it').forEach(function (r) {
-            var q = numValue(r.querySelector('[name$="[qty]"]').value);
-            var p = moneyValue(r.querySelector('[name$="[price]"]'));
+            var nameEl = r.querySelector('[name$="[name]"]');
+            var qEl = r.querySelector('[name$="[qty]"]');
+            var pEl = r.querySelector('[name$="[price]"]');
+            if (!qEl || !pEl) { return; }
+            var q = numValue(qEl.value);
+            var p = moneyValue(pEl);
+            var name = nameEl ? String(nameEl.value || '').trim() : '';
+            var filled = name !== '' || q !== 0 || p !== 0 || String(qEl.value || '').trim() !== '' || String(pEl.value || '').trim() !== '';
+            if (filled) { itemCount++; }
+            if (q > 0) { qtyTotal += q; }
             s += q * p;
         });
         var dc = document.getElementById('discount');
@@ -262,8 +287,20 @@ $backUrl = $d ? url('documents/show', ['id' => $d['id']]) : url('documents');
         var ppnP = ppnEl ? numValue(ppnEl.value) : 0;
         var after = Math.max(0, s - disc);
         var ppn = after * ppnP / 100;
-        var t = document.getElementById('total');
-        if (t) { t.textContent = idr(after + ppn); }
+
+        setText('sum-items', itemCount + ' item');
+        setText('sum-qty', fmtQty(qtyTotal));
+        setText('sum-subtotal', idr(s));
+        setText('sum-discount-label', isPercent ? ('Diskon (' + fmtQty(discVal) + '%)') : 'Diskon');
+        setText('sum-discount', disc > 0 ? ('- ' + idr(disc)) : idr(0));
+        var discRow = document.getElementById('sum-discount-row');
+        if (discRow) { discRow.style.opacity = disc > 0 ? '1' : '.75'; }
+        setText('sum-after', idr(after));
+        setText('sum-ppn-label', ppnP > 0 ? ('PPN (' + fmtQty(ppnP) + '%)') : 'PPN');
+        setText('sum-ppn', ppn > 0 ? idr(ppn) : idr(0));
+        var ppnRow = document.getElementById('sum-ppn-row');
+        if (ppnRow) { ppnRow.style.opacity = ppn > 0 ? '1' : '.75'; }
+        setText('total', idr(after + ppn));
     }
     function syncDiscountFormat() {
         var dc = document.getElementById('discount');
