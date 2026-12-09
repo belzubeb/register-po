@@ -32,9 +32,6 @@ class Document
     /** Boleh diunggah bukti tanda tangannya. */
     const ATTACHABLE = ['terbit', 'closed'];
 
-    /** Boleh diunggah lampiran pendukung (mis. Excel ATK). */
-    const LAMPIRAN_ATTACHABLE = ['draft', 'terbit', 'closed'];
-
     public static function statusLabel($s) { return isset(self::STATUSES[$s]) ? self::STATUSES[$s] : $s; }
     public static function typeLabel($d) { return $d['type'] === 'PO' ? 'PO' : 'Proposal'; }
 

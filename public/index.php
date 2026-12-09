@@ -22,7 +22,6 @@ $routes = [
     'documents/preview:GET'     => ['documents_preview', false],
     'documents/download:GET'    => ['documents_download', false],
     'documents/bukti/upload:POST'   => ['documents_bukti_upload', false],
-    'documents/lampiran/upload:POST' => ['documents_lampiran_upload', false],
     'documents/xlsx-preview:POST'   => ['documents_xlsx_preview', false],
     'documents/ref-body:GET'        => ['documents_ref_body', false],
     'documents/bukti/download:GET'  => ['documents_bukti_download', false],
