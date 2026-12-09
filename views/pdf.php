@@ -339,6 +339,10 @@ if (!$isPO) {
     /* Tabel barang PO: garis tegak saja, area isi dibiarkan kosong sampai bawah (mengikuti template Excel) */
     .led { border: 2px solid #000; }
     .led thead { display: table-header-group; }
+    /* Cetak lewat browser: tfoot ikut diulang di tiap halaman, jadi tabel ditutup garis bawah sebelum lanjut ke lembar berikutnya.
+       (Untuk Dompdf, garis penutup digambar dari pdf_render() di app/controllers.php, bukan dari tfoot.) */
+    .led tfoot { display: table-footer-group; }
+    .led tfoot td { border-left: 1px solid #000; border-right: 1px solid #000; border-top: 0; border-bottom: 0; padding: 0; height: 0; font-size: 1px; line-height: 1px; }
     .led tr { page-break-inside: avoid; }
     .led th { border: 1px solid #000; padding: 5px 6px; text-align: center; font-weight: bold; }
     .led td { border-left: 1px solid #000; border-right: 1px solid #000; padding: 3px 6px; vertical-align: top; height: 15px; overflow-wrap: break-word; }
@@ -502,16 +506,19 @@ if (!$isPO) {
 </table>
 <div class="gap"></div><div class="gap"></div>
 
-<table class="led">
+<table class="led" id="po-items">
     <thead>
     <tr>
         <th width="6%">No</th><th>Uraian</th><th width="11%">Qty</th><th width="15%">Part Number</th>
         <th width="16%">Unit Price</th><th width="17%">Total</th>
     </tr>
     </thead>
+    <?php if ($isPrint): ?>
+    <tfoot><tr><td colspan="6"></td></tr></tfoot>
+    <?php endif; ?>
     <tbody>
     <?php foreach ($items as $k => $i): ?>
-        <tr>
+        <tr class="po-row">
             <td class="c"><b><?= $k + 1 ?></b></td>
             <td><?= e($i['name']) ?></td>
             <td class="c"><?= e(num($i['qty'])) ?> <?= e($i['unit']) ?></td>

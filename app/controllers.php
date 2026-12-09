@@ -649,6 +649,83 @@ function documents_preview()
     render('pdf', pdf_view_data($d) + ['print' => true, 'preview' => true], null);
 }
 
+/**
+ * Render HTML ke Dompdf (A4 portrait).
+ *
+ * Tabel barang PO (id "po-items", baris class "po-row") yang panjang dan berlanjut ke lembar berikutnya
+ * ditutup dulu dengan garis bawah di akhir tiap halaman. Dompdf sendiri tidak menggambar garis bawah di titik
+ * potong halaman, jadi posisi baris terakhir per halaman dicatat saat render, lalu garis digambar di sana.
+ * Halaman terakhir tidak diberi garis tambahan karena tabelnya sudah ditutup border tabel itu sendiri.
+ *
+ * Hal yang sama untuk bingkai luar proposal panjang (div.frame): kalau bingkai terpotong ke halaman berikutnya,
+ * halaman yang berlanjut ditutup garis bawah dan halaman lanjutannya dibuka dengan garis atas.
+ */
+function pdf_render($html)
+{
+    $rowBottom = [];   // nomor halaman => y bawah baris item terakhir di halaman itu
+    $box = null;       // x dan lebar tabel barang
+    $frames = [];      // potongan bingkai proposal per halaman: [page, x, y, w, h]
+
+    $pdf = new Dompdf\Dompdf([
+        'defaultFont' => 'DejaVu Sans',
+        'isHtml5ParserEnabled' => true,
+        'isRemoteEnabled' => true,
+        'chroot' => ROOT
+    ]);
+    $pdf->setCallbacks([[
+        'event' => 'end_frame',
+        'f' => function ($frame, $canvas) use (&$rowBottom, &$box, &$frames) {
+            $node = $frame->get_node();
+            if (!$node || $node->nodeType !== XML_ELEMENT_NODE) { return; }
+            $tag = strtolower($node->nodeName);
+            if ($tag === 'table' && $node->getAttribute('id') === 'po-items' && $box === null) {
+                $b = $frame->get_border_box();
+                $box = ['x' => $b['x'], 'w' => $b['w']];
+            } elseif ($tag === 'div' && in_array('frame', preg_split('/\s+/', trim((string) $node->getAttribute('class'))), true)) {
+                $b = $frame->get_border_box();
+                $frames[] = ['page' => $canvas->get_page_number(), 'x' => $b['x'], 'y' => $b['y'], 'w' => $b['w'], 'h' => $b['h']];
+            } elseif ($tag === 'tr' && strpos((string) $node->getAttribute('class'), 'po-row') !== false) {
+                $b = $frame->get_border_box();
+                $page = $canvas->get_page_number();
+                $bottom = $b['y'] + $b['h'];
+                if (!isset($rowBottom[$page]) || $bottom > $rowBottom[$page]) { $rowBottom[$page] = $bottom; }
+            }
+        }
+    ]]);
+    $pdf->loadHtml($html);
+    $pdf->setPaper('A4', 'portrait');
+    $pdf->render();
+
+    if ($box !== null && count($rowBottom) > 1) {
+        $lastPage = max(array_keys($rowBottom));
+        unset($rowBottom[$lastPage]);   // halaman terakhir sudah tertutup border tabel
+        $pdf->getCanvas()->page_script(function ($pageNumber, $pageCount, $canvas) use ($rowBottom, $box) {
+            if (isset($rowBottom[$pageNumber])) {
+                $y = $rowBottom[$pageNumber];
+                $canvas->line($box['x'], $y, $box['x'] + $box['w'], $y, [0, 0, 0], 1.5);
+            }
+        });
+    }
+    // Bingkai proposal yang terpotong: tutup bawah di halaman yang berlanjut, buka atas di halaman lanjutannya
+    if (count($frames) > 1) {
+        $lastIdx = count($frames) - 1;
+        $pdf->getCanvas()->page_script(function ($pageNumber, $pageCount, $canvas) use ($frames, $lastIdx) {
+            foreach ($frames as $i => $f) {
+                if ($f['page'] !== $pageNumber) { continue; }
+                if ($i > 0) {
+                    $y = $f['y'] + 0.75;
+                    $canvas->line($f['x'], $y, $f['x'] + $f['w'], $y, [0, 0, 0], 1.5);
+                }
+                if ($i < $lastIdx) {
+                    $y = $f['y'] + $f['h'] - 0.75;
+                    $canvas->line($f['x'], $y, $f['x'] + $f['w'], $y, [0, 0, 0], 1.5);
+                }
+            }
+        });
+    }
+    return $pdf;
+}
+
 function documents_download()
 {
     $d = load_doc(isset($_GET['id']) ? $_GET['id'] : 0);
@@ -660,15 +737,7 @@ function documents_download()
 
     if (class_exists('Dompdf\\Dompdf')) {
         $html = view_string('pdf', $data + ['print' => false]);
-        $pdf = new Dompdf\Dompdf([
-            'defaultFont' => 'DejaVu Sans',
-            'isHtml5ParserEnabled' => true,
-            'isRemoteEnabled' => true,
-            'chroot' => ROOT
-        ]);
-        $pdf->loadHtml($html);
-        $pdf->setPaper('A4', 'portrait');
-        $pdf->render();
+        $pdf = pdf_render($html);
         $pdf->stream($name, ['Attachment' => true]);
         exit;
     }
@@ -1101,8 +1170,3 @@ function akun_password()
     flash_set('ok', 'Password berhasil diganti.');
     redirect('akun');
 }
-
-
-
-
-
