@@ -1,4 +1,4 @@
-﻿# Panduan Pengguna - Register PO (Pengajuan dan Arsip)
+# Panduan Pengguna - Register PO (Pengajuan dan Arsip)
 
 Sistem Pengajuan dan Arsip (Proposal dan PO) PT WOOIN.
 
@@ -8,10 +8,9 @@ Sistem Pengajuan dan Arsip (Proposal dan PO) PT WOOIN.
 - Mengubah dokumen selama berstatus **Draft**.
 - Menerbitkan nomor dokumen secara otomatis (**Terbit**).
 - Mengunduh dan mencetak PDF setelah dokumen terbit.
-- Mengunggah lampiran pendukung (mis. Excel ATK) sejak Draft, dan mengunggah bukti tanda tangan saat Terbit/Selesai.
-- Batas maksimal 10 berkas per jenis (lampiran dan bukti terpisah).
-- Menutup dokumen (**Selesai**) apabila minimal satu **bukti tanda tangan** telah diunggah. Lampiran saja tidak cukup.
-- Untuk PO ATK bulanan: di form PO bisa klik **Isi template ATK** (mengisi subjek periode + 6 baris akun), lalu unggah Excel sebagai lampiran.
+- Mengunggah bukti tanda tangan saat Terbit/Selesai.
+- Batas maksimal 10 berkas bukti tanda tangan per dokumen.
+- Menutup dokumen (**Selesai**) apabila minimal satu **bukti tanda tangan** telah diunggah.
 - Merevisi, membuka kembali, atau membatalkan dokumen dengan menyertakan alasan.
 - Mengganti kata sandi melalui menu **Akun saya**.
 

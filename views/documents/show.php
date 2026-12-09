@@ -2,10 +2,8 @@
 $id = (int) $d['id'];
 $hasNumber = !empty($d['number']);
 $buktiCount = count($attachments);
-$lampiranCount = count($lampiran);
 $isBatal = $d['status'] === 'batal';
 $canDeleteBukti = $can['hapusBukti'] && !($d['status'] === 'closed' && $buktiCount <= 1);
-$canDeleteLampiran = !empty($can['hapusLampiran']);
 $accept = '.' . implode(',.', Attachment::allowedExt());
 ?>
 <a class="back btn sm" href="<?= e(url('documents')) ?>"><?= icon('back') ?> Kembali ke daftar</a>
@@ -46,7 +44,6 @@ $accept = '.' . implode(',.', Attachment::allowedExt());
                         <div><dt>Faktur pajak</dt><dd><?= !empty($d['tax_invoice_no']) ? e($d['tax_invoice_no']) : '-' ?></dd></div>
                     <?php endif; ?>
                     <div><dt>Dibuat oleh</dt><dd><?= e($d['creator_name']) ?> &middot; <?= e(fmt_dt($d['created_at'])) ?></dd></div>
-                    <div><dt>Lampiran</dt><dd><?= $lampiranCount > 0 ? $lampiranCount . ' berkas' : 'belum ada' ?></dd></div>
                     <div><dt>Bukti tanda tangan</dt><dd><?= $buktiCount > 0 ? $buktiCount . ' berkas' : 'belum ada' ?></dd></div>
                 </dl>
             </div>
@@ -102,77 +99,6 @@ $accept = '.' . implode(',.', Attachment::allowedExt());
             </section>
         <?php endif; ?>
 
-        <section class="card">
-            <div class="card-h"><h2>Lampiran (mis. Excel ATK)</h2><span class="mut small"><?= $lampiranCount ?> berkas</span></div>
-            <div class="card-b">
-                <?php if (!empty($can['uploadLampiran'])): ?>
-                    <form method="POST" action="<?= e(url('documents/lampiran/upload')) ?>" enctype="multipart/form-data" class="stack" style="margin-bottom:1.25rem"
-                          data-confirm-title="Unggah lampiran?"
-                          data-confirm-message="Pastikan berkas lampiran yang dipilih sudah sesuai."
-                          data-confirm-ok="Ya, unggah"
-                          data-confirm-tone="primary">
-                        <?= csrf_field() ?>
-                        <input type="hidden" name="id" value="<?= $id ?>">
-                        <div>
-                            <label for="lampiran">Unggah lampiran</label>
-                            <input id="lampiran" type="file" name="lampiran[]" accept="<?= e($accept) ?>" multiple required>
-                            <div class="hint">
-                                Contoh: Excel PO ATK bulanan. Boleh lebih dari satu berkas. Maksimal <?= e(Attachment::human(Attachment::maxBytes())) ?> per berkas
-                                dan <?= (int) Attachment::maxCount() ?> berkas per jenis.
-                                Jenis: <?= e(strtoupper(implode(', ', Attachment::allowedExt()))) ?>.
-                            </div>
-                        </div>
-                        <div><button type="submit" class="btn p"><?= icon('plus') ?> Unggah lampiran</button></div>
-                    </form>
-                <?php endif; ?>
-
-                <?php if ($lampiran): ?>
-                    <ul class="bk-list">
-                    <?php foreach ($lampiran as $a):
-                        $kindFile = Attachment::kindFile($a);
-                        $prevUrl = e(url('documents/bukti/preview', ['id' => $a['id']]));
-                        $dlUrl = e(url('documents/bukti/download', ['id' => $a['id']]));
-                        $canPrev = !empty($can['downloadBukti']) && $kindFile !== 'file';
-                        $ext = strtoupper(pathinfo((string) $a['original_name'], PATHINFO_EXTENSION));
-                    ?>
-                        <li class="bk">
-                            <?php if ($canPrev): ?>
-                                <button type="button" class="bk-thumb <?= e($kindFile) ?>" data-bk-open data-kind="<?= e($kindFile) ?>" data-src="<?= $prevUrl ?>" data-dl="<?= $dlUrl ?>" data-name="<?= e($a['original_name']) ?>" aria-label="Pratinjau <?= e($a['original_name']) ?>">
-                                    <?php if ($kindFile === 'image'): ?><img src="<?= $prevUrl ?>" alt="" loading="lazy"><?php else: ?><?= icon('file') ?><span><?= e($ext) ?></span><?php endif; ?>
-                                </button>
-                            <?php else: ?>
-                                <span class="bk-thumb file"><?= icon('file') ?><span><?= e($ext ?: 'FILE') ?></span></span>
-                            <?php endif; ?>
-                            <div class="bk-info">
-                                <b title="<?= e($a['original_name']) ?>"><?= e($a['original_name']) ?></b>
-                                <span class="mut small"><?= e(Attachment::human($a['size'])) ?> &middot; <?= e($a['user_name'] ?: '-') ?> &middot; <?= e(fmt_dt($a['uploaded_at'])) ?></span>
-                            </div>
-                            <div class="bk-acts">
-                                <?php if ($canPrev): ?>
-                                    <button type="button" class="btn sm" data-bk-open data-kind="<?= e($kindFile) ?>" data-src="<?= $prevUrl ?>" data-dl="<?= $dlUrl ?>" data-name="<?= e($a['original_name']) ?>"><?= icon('file') ?> Pratinjau</button>
-                                <?php endif; ?>
-                                <?php if (!empty($can['downloadBukti'])): ?>
-                                    <a class="btn sm" href="<?= $dlUrl ?>"><?= icon('down') ?> Unduh</a>
-                                <?php endif; ?>
-                                <?php if ($canDeleteLampiran): ?>
-                                    <form method="POST" action="<?= e(url('documents/bukti/delete')) ?>" style="display:inline"
-                                          data-confirm-title="Hapus lampiran?"
-                                          data-confirm-message="Berkas lampiran yang dihapus tidak dapat dikembalikan."
-                                          data-confirm-ok="Ya, hapus"
-                                          data-confirm-tone="danger">
-                                        <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $a['id'] ?>">
-                                        <button type="submit" class="btn sm d">Hapus</button>
-                                    </form>
-                                <?php endif; ?>
-                            </div>
-                        </li>
-                    <?php endforeach; ?>
-                    </ul>
-                <?php else: ?>
-                    <p class="mut small" style="margin:0">Belum ada lampiran yang diunggah.</p>
-                <?php endif; ?>
-            </div>
-        </section>
 
         <section class="card">
             <div class="card-h"><h2>Bukti tanda tangan</h2><span class="mut small"><?= $buktiCount ?> berkas</span></div>
@@ -420,7 +346,7 @@ $accept = '.' . implode(',.', Attachment::allowedExt());
 </dialog>
 <?php endif; ?>
 
-<?php if (($attachments || $lampiran) && !empty($can['downloadBukti'])): ?>
+<?php if ($attachments && !empty($can['downloadBukti'])): ?>
 <dialog id="bk-dialog" class="modal bk-modal" aria-labelledby="bk-title" closedby="any">
     <div class="modal-h">
         <h1 id="bk-title">Pratinjau bukti</h1>

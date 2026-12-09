@@ -59,26 +59,6 @@ mysql -u root -p register_po < database/migration_v4_ppn_diskon.sql
 
 ---
 
-## Lampiran Dokumen / Excel ATK (v6)
-
-- Dokumen bisa memiliki **lampiran pendukung** (mis. Excel PO ATK bulanan) yang terpisah dari **bukti tanda tangan**.
-- Lampiran bisa diunggah sejak status **Draft** (juga saat Terbit/Selesai). Bukti tanda tangan tetap hanya saat Terbit/Selesai.
-- Syarat menutup dokumen menjadi **Selesai** tetap: minimal **1 bukti tanda tangan**. Lampiran saja tidak cukup.
-- Batas **10 berkas per jenis** (lampiran dan bukti dihitung terpisah).
-- Form PO punya tombol **"Isi template ATK"** (JS saja, tidak menyimpan otomatis) untuk mengisi subjek periode berjalan dan 6 baris akun ATK.
-- Lampiran/bukti hanya bisa diunduh oleh user yang berhak melihat harga dokumen (pemilik departemen / dev).
-
-### Migrasi database v6 (WAJIB sebelum pakai fitur ini)
-
-> **BACKUP DATABASE dulu sebelum migrasi.**
-
-Jalankan pada database yang sudah ada (aman dijalankan ulang/idempoten):
-
-```bash
-mysql -u root -p register_po < database/migration_v6_lampiran.sql
-```
-
-Migrasi ini hanya menambah kolom `kind` pada `document_attachments` (default `bukti`) dan index `(document_id, kind)`. Data lama tetap utuh dan otomatis dianggap bukti.
 ## ⚙️ Konfigurasi PHP & Server (`php.ini`)
 
 Pastikan direktif `php.ini` dikonfigurasi sesuai kebutuhan pengunggahan bukti tanda tangan:
