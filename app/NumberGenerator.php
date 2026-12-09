@@ -1,6 +1,6 @@
 <?php
 /**
- * Nomor: urut/bulan(romawi)/DEPT[-DEPT_TERKAIT]/tahun, contoh 001/XII/HRU/2026
+ * Nomor: urut/bulan(romawi)/DEPT[-DEPT_TERKAIT]/tahun, contoh 001/XII/HR/2026
  * Urutan per departemen, per jenis (PRP/PO), reset tiap tahun.
  * HARUS dipanggil di dalam DB::tx(); baris counter dikunci (FOR UPDATE)
  * supaya dua orang yang mengajukan bersamaan tidak dapat nomor kembar.

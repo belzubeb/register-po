@@ -89,6 +89,18 @@ class Policy
         return self::uploadBukti($u, $d);
     }
 
+    /** Unggah lampiran pendukung (mis. Excel ATK). Boleh sejak draft. */
+    public static function uploadLampiran($u, $d)
+    {
+        return self::isAdmin($u) && self::sameDept($u, $d) && in_array($d['status'], Document::LAMPIRAN_ATTACHABLE, true);
+    }
+
+    /** Hapus lampiran pendukung. */
+    public static function hapusLampiran($u, $d)
+    {
+        return self::uploadLampiran($u, $d);
+    }
+
     /** PDF boleh diunduh saat terbit atau closed. Tidak untuk draft/batal. */
     public static function download($u, $d)
     {
@@ -96,7 +108,7 @@ class Policy
             && in_array($d['status'], Document::DOWNLOADABLE, true);
     }
 
-    /** Bukti tanda tangan berisi salinan dokumen lengkap; hanya pemilik departemen atau dev. */
+    /** Berkas lampiran/bukti berisi dokumen lengkap; hanya pemilik departemen atau dev. */
     public static function downloadBukti($u, $d)
     {
         return self::view($u, $d) && self::seePrices($u, $d);
@@ -106,3 +118,4 @@ class Policy
 
     public static function lihatAktivitas($u) { return self::isDev($u); }
 }
+

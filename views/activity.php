@@ -15,7 +15,7 @@ $ago = function ($ts) { return $ts ? fmt_dt($ts) : 'Belum ada aktivitas'; };
     <section class="card flush"><div class="card-b"><?php partial('_logs', ['logs' => $logs]); ?></div></section>
     <?= $pager ?>
 <?php else: ?>
-    <div class="page-h"><div><h1>Log aktivitas</h1><p class="sub">Catatan tindakan tiap departemen. Hanya Developer yang dapat melihat halaman ini.</p></div></div>
+    <div class="page-h"><div><h1>Log aktivitas</h1><p class="sub">Catatan tindakan tiap departemen. Hanya Super Admin yang dapat melihat halaman ini.</p></div></div>
 
     <div class="dgrid">
         <?php foreach ($cards as $c): $dp = $c['dept']; ?>

@@ -28,6 +28,7 @@ class Sanitizer
         'td'    => ['colspan', 'rowspan', 'width', 'height', 'align', 'valign'],
         'th'    => ['colspan', 'rowspan', 'width', 'height', 'align', 'valign', 'scope'],
         'col'   => ['width', 'span'],
+        'colgroup' => ['width', 'span'],
         'ol'    => ['type', 'start'],
         'p'     => ['align'],
         'div'   => ['align'],
@@ -106,9 +107,9 @@ class Sanitizer
                 $s = self::cleanStyle($val);
                 if ($s === '') { $el->removeAttribute($a->name); } else { $el->setAttribute('style', $s); }
             } elseif ($name === 'src') {
-                // Cek awalan: izinkan data:image/ dan juga izinkan path internal jika perlu (tapi berbahaya untuk PDF)
+                // Cek awalan: izinkan data:image/ dan juga izinkan path internal jika perlu
                 if (!preg_match('#^(data:image/(png|jpe?g|gif|webp);base64,|/)#i', $val, $m)) { return false; }
-                if (strpos($val, 'data:') === 0) {
+                if (stripos($val, 'data:') === 0) {
                     $payload = substr($val, strpos($val, ',') + 1);
                     if ($payload === '' || strspn($payload, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=\r\n\t ") !== strlen($payload)) { return false; }
                 }

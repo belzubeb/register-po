@@ -56,6 +56,29 @@ mysql -u root -p register_po < database/migration_v4_ppn_diskon.sql
 
 ---
 
+
+---
+
+## Lampiran Dokumen / Excel ATK (v6)
+
+- Dokumen bisa memiliki **lampiran pendukung** (mis. Excel PO ATK bulanan) yang terpisah dari **bukti tanda tangan**.
+- Lampiran bisa diunggah sejak status **Draft** (juga saat Terbit/Selesai). Bukti tanda tangan tetap hanya saat Terbit/Selesai.
+- Syarat menutup dokumen menjadi **Selesai** tetap: minimal **1 bukti tanda tangan**. Lampiran saja tidak cukup.
+- Batas **10 berkas per jenis** (lampiran dan bukti dihitung terpisah).
+- Form PO punya tombol **"Isi template ATK"** (JS saja, tidak menyimpan otomatis) untuk mengisi subjek periode berjalan dan 6 baris akun ATK.
+- Lampiran/bukti hanya bisa diunduh oleh user yang berhak melihat harga dokumen (pemilik departemen / dev).
+
+### Migrasi database v6 (WAJIB sebelum pakai fitur ini)
+
+> **BACKUP DATABASE dulu sebelum migrasi.**
+
+Jalankan pada database yang sudah ada (aman dijalankan ulang/idempoten):
+
+```bash
+mysql -u root -p register_po < database/migration_v6_lampiran.sql
+```
+
+Migrasi ini hanya menambah kolom `kind` pada `document_attachments` (default `bukti`) dan index `(document_id, kind)`. Data lama tetap utuh dan otomatis dianggap bukti.
 ## ⚙️ Konfigurasi PHP & Server (`php.ini`)
 
 Pastikan direktif `php.ini` dikonfigurasi sesuai kebutuhan pengunggahan bukti tanda tangan:
@@ -83,21 +106,23 @@ max_file_uploads = 10
 
 ## 👥 Akun Bawaan (Seed)
 
-Password bawaan seluruh akun seed: **`ganti-ini-2026`**
+Password bawaan seluruh akun seed: **`admin`**
 
-### 1. Developer (Global Read-Only & Manajemen Akun)
-- Email: `dev@example.test`
+### 1. Super Admin (Akses Semua Departemen)
+- Login: `admin`
 - Akses: Semua dokumen, cetak/unduh PDF, log aktivitas, buat/ubah/reset akun. Tidak bisa buat/ubah dokumen.
 
-### 2. Admin Departemen (16 Akun, 8 Departemen x 2)
-- HRU: `admin1.hru@example.test`, `admin2.hru@example.test`
-- AKT: `admin1.akt@example.test`, `admin2.akt@example.test`
-- MAT: `admin1.mat@example.test`, `admin2.mat@example.test`
-- EXIM: `admin1.exim@example.test`, `admin2.exim@example.test`
-- SLS: `admin1.sls@example.test`, `admin2.sls@example.test`
-- STP: `admin1.stp@example.test`, `admin2.stp@example.test`
-- QA: `admin1.qa@example.test`, `admin2.qa@example.test`
-- RND: `admin1.rnd@example.test`, `admin2.rnd@example.test`
+### 2. Admin Departemen (10 Akun, 1 per Departemen)
+- Acct: `admin.acc`
+- HR: `admin.hr`
+- Material: `admin.mat`
+- Exim: `admin.exim`
+- Sales: `admin.sls`
+- Prod: `admin.prd`
+- QA: `admin.qa`
+- RND: `admin.rnd`
+- IT: `admin.it`
+- WorkShop: `admin.wks`
 
 ---
 

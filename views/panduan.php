@@ -11,12 +11,12 @@ $hl = function ($n, $html, $inline = false) {
 };
 $m = function ($n) { return '<i class="gb-m s">' . (int) $n . '</i>'; };
 $steps = [
-    1 => ['Login', 'Masuk dengan akun dari Developer'],
+    1 => ['Login', 'Masuk dengan akun dari Super Admin'],
     2 => ['Buat dokumen baru', 'Menu di kiri, lalu pilih jenisnya'],
     3 => ['Isi dokumen', 'Lengkapi, lalu simpan sebagai draft'],
     4 => ['Terbitkan nomor', 'Draft belum bernomor. Terbitkan untuk dapat nomor'],
     5 => ['Cetak dan tanda tangan', 'Setelah Terbit, PDF sudah bisa dipakai'],
-    6 => ['Unggah bukti dan tutup', 'Dokumen selesai setelah ada bukti TTD'],
+    6 => ['Unggah lampiran/bukti, lalu tutup', 'Dokumen selesai setelah ada bukti TTD (lampiran opsional)'],
 ];
 ?>
 <div class="page-h noprint">
@@ -47,16 +47,16 @@ $steps = [
         <div class="gb-fs b"><b>Buat draft</b><span>PO atau Proposal</span></div>
         <div class="gb-fs b"><b>Terbitkan</b><span>Nomor otomatis</span></div>
         <div class="gb-fs b"><b>Cetak dan TTD</b><span>Unduh PDF dulu</span></div>
-        <div class="gb-fs b"><b>Unggah bukti</b><span>Min. 1, maks. 10 berkas</span></div>
+        <div class="gb-fs b"><b>Lampiran / Bukti</b><span>Lampiran sejak Draft; bukti min. 1 untuk Selesai</span></div>
         <div class="gb-fs g"><b>Tutup</b><span>Status Selesai</span></div>
     </div>
     <div class="gb-two">
         <div class="gb-box"><span class="t t-closed">Admin departemen</span>
-            <ul><li>Buat, ubah, terbitkan</li><li>Unggah bukti, tutup</li><li>Revisi dan batalkan</li><li class="mut">Hanya dokumen departemen sendiri</li></ul></div>
-        <div class="gb-box"><span class="t t-draft">Developer</span>
+            <ul><li>Buat, ubah, terbitkan</li><li>Unggah lampiran/bukti, tutup</li><li>Revisi dan batalkan</li><li class="mut">Hanya dokumen departemen sendiri</li></ul></div>
+        <div class="gb-box"><span class="t t-draft">Super Admin</span>
             <ul><li>Pantau semua departemen</li><li>Buka dan unduh PDF</li><li>Kelola akun, log aktivitas</li><li class="mut">Tidak bisa buat atau ubah dokumen</li></ul></div>
     </div>
-    <div class="gb-note"><b>Penting</b><span>Tidak ada approval di dalam sistem. Tanda tangan dilakukan di luar, lalu buktinya diunggah.</span></div>
+    <div class="gb-note"><b>Penting</b><span>Tidak ada approval di dalam sistem. Tanda tangan dilakukan di luar, lalu buktinya diunggah. Lampiran pendukung (mis. Excel ATK) bisa diunggah sejak Draft.</span></div>
 </section>
 
 <!-- 1 LOGIN -->
@@ -81,7 +81,7 @@ $steps = [
         <li><?= $m(2) ?>Isi <b>password</b></li>
         <li><?= $m(3) ?>Klik <b>Masuk</b></li>
     </ol>
-    <div class="gb-note"><b>Lupa password?</b><span>Hubungi Developer. Ganti password sendiri lewat menu Akun saya.</span></div>
+    <div class="gb-note"><b>Lupa password?</b><span>Hubungi Super Admin. Ganti password sendiri lewat menu Akun saya.</span></div>
 </section>
 
 <!-- 2 BUAT DOKUMEN -->
@@ -151,7 +151,7 @@ $steps = [
             <div class="gb-doc"><div><b class="gb-title">Pembelian APD Q4</b> <?= $chip('draft') ?><div class="gb-sub">Nomor: belum ada</div></div>
                 <div class="gb-acts"><?= $hl(1, '<span class="gb-btn p">Terbitkan</span>', true) ?><span class="gb-btn">Ubah</span><span class="gb-btn d">Hapus draft</span></div></div>
             <div class="gb-arrow">&darr;</div>
-            <div class="gb-doc"><div><b class="gb-title">Pembelian APD Q4</b> <?= $chip('terbit') ?><div class="gb-sub">Nomor: <?= $hl(2, '<b>001/XII/HRU/2026</b>', true) ?></div></div></div>
+            <div class="gb-doc"><div><b class="gb-title">Pembelian APD Q4</b> <?= $chip('terbit') ?><div class="gb-sub">Nomor: <?= $hl(2, '<b>001/XII/HR/2026</b>', true) ?></div></div></div>
         </div>
     </div></div>
     <ol class="gb-caps">
@@ -166,7 +166,7 @@ $steps = [
     <div class="gb-head"><span class="gb-badge">5</span><div><h2><?= e($steps[5][0]) ?></h2><p><?= e($steps[5][1]) ?></p></div></div>
     <div class="gb-shot"><div class="gb-win"><div class="gb-bar"><i></i><i></i><i></i><span>register-po/documents/show</span></div>
         <div class="gb-body">
-            <div class="gb-doc"><div><b class="gb-title">001/XII/HRU/2026</b> <?= $chip('terbit') ?></div>
+            <div class="gb-doc"><div><b class="gb-title">001/XII/HR/2026</b> <?= $chip('terbit') ?></div>
                 <div class="gb-acts"><?= $hl(1, '<span class="gb-btn">Preview dan Cetak</span>', true) ?><?= $hl(2, '<span class="gb-btn">Download PDF</span>', true) ?></div></div>
             <div class="gb-arrow">&darr;</div>
             <div class="gb-sign"><?= $hl(3, '<span>Tanda tangan basah di kertas, lalu scan atau foto hasilnya</span>') ?></div>
@@ -264,7 +264,7 @@ $steps = [
         <div class="gb-box"><?= $chip('terbit') ?><p>PDF siap, menunggu bukti.</p></div>
         <div class="gb-box"><?= $chip('closed') ?><p>Bukti lengkap, arsip selesai.</p></div>
     </div>
-    <div class="gb-note"><b>Format nomor</b><span><code>URUT / BULAN (romawi) / DEPT / TAHUN</code>, contoh <b>001/XII/HRU/2026</b>. Urutan per departemen, per jenis, reset tiap tahun.</span></div>
+    <div class="gb-note"><b>Format nomor</b><span><code>URUT / BULAN (romawi) / DEPT / TAHUN</code>, contoh <b>001/XII/HR/2026</b>. Urutan per departemen, per jenis, reset tiap tahun.</span></div>
 </section>
 
 <section class="card gb-faq">

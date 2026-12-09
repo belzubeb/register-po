@@ -1,5 +1,5 @@
 <?php
-$roleOptions = ['admin' => 'Admin dept', 'dev' => 'Developer (pantau)'];
+$roleOptions = ['admin' => 'Admin dept', 'dev' => 'Super Admin'];
 $o = isset($GLOBALS['__old']) && is_array($GLOBALS['__old']) ? $GLOBALS['__old'] : [];
 $reopenCreate = empty($o['id']) && (isset($o['name']) || isset($o['email']));
 $reopenManage = !empty($o['id']) ? [
@@ -11,7 +11,7 @@ $reopenManage = !empty($o['id']) ? [
 ] : null;
 ?>
 <div class="page-h">
-    <div><h1>Pengguna</h1><p class="sub">Kelola akun admin departemen dan developer pemantau.</p></div>
+    <div><h1>Pengguna</h1><p class="sub">Kelola akun admin departemen dan Super Admin.</p></div>
     <div class="acts">
         <button type="button" class="btn p" command="show-modal" commandfor="modal-user-create"><?= icon('plus') ?> Tambah pengguna</button>
     </div>
@@ -59,9 +59,9 @@ $reopenManage = !empty($o['id']) ? [
             <div><label for="create-role">Peran</label>
                 <select id="create-role" name="role">
                     <option value="admin"<?= sel(old('role', 'admin') === 'admin') ?>>Admin dept</option>
-                    <option value="dev"<?= sel(old('role') === 'dev') ?>>Developer (pantau)</option>
+                    <option value="dev"<?= sel(old('role') === 'dev') ?>>Super Admin</option>
                 </select></div>
-            <div><label for="create-dept">Dept (kosongkan untuk Developer)</label>
+            <div><label for="create-dept">Dept (kosongkan untuk Super Admin)</label>
                 <select id="create-dept" name="department_id"><option value="">-</option>
                     <?php foreach ($departments as $dp): ?><option value="<?= (int) $dp['id'] ?>"<?= sel((string) old('department_id') === (string) $dp['id']) ?>><?= e($dp['code']) ?> - <?= e($dp['name']) ?></option><?php endforeach; ?>
                 </select></div>
@@ -90,7 +90,7 @@ $reopenManage = !empty($o['id']) ? [
                     <?php endforeach; ?>
                 </select>
             </div>
-            <div><label for="manage-dept">Dept (kosongkan untuk Developer)</label>
+            <div><label for="manage-dept">Dept (kosongkan untuk Super Admin)</label>
                 <select id="manage-dept" name="department_id">
                     <option value="">-</option>
                     <?php foreach ($departments as $dp): ?>

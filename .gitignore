@@ -13,3 +13,6 @@ composer.lock
 Thumbs.db
 *.log
 *.tmp
+
+# Paket deploy (dibuat ulang, jangan di-commit)
+_deploy/
