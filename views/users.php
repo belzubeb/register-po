@@ -20,10 +20,11 @@ $reopenManage = !empty($o['id']) ? [
 <section class="card flush">
     <div class="card-h"><h2>Daftar pengguna</h2><span class="mut small"><?= (int) $totalUsers ?> akun</span></div>
     <div class="card-b"><div class="tw"><table>
-        <thead><tr><th>Nama</th><th>Username / Email</th><th>Peran</th><th>Dept</th><th>Aksi</th></tr></thead>
+        <thead><tr><th style="width:3rem">No</th><th>Nama</th><th>Username / Email</th><th>Peran</th><th>Dept</th><th>Aksi</th></tr></thead>
         <tbody>
-        <?php foreach ($users as $x): $uid = (int) $x['id']; ?>
+        <?php $no = 1; foreach ($users as $x): $uid = (int) $x['id']; ?>
             <tr>
+                <td class="num"><?= $no++ ?></td>
                 <td><?= e($x['name']) ?></td>
                 <td><?= e($x['email']) ?></td>
                 <td><?= e(Auth::roleLabel($x)) ?></td>

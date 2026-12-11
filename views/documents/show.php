@@ -176,9 +176,9 @@ $accept = '.' . implode(',.', Attachment::allowedExt());
             <section class="card flush">
                 <div class="card-h"><h2>Riwayat revisi</h2></div>
                 <div class="card-b"><div class="tw"><table>
-                    <thead><tr><th>Rev.</th><th>Alasan</th><th>Oleh</th><th>Waktu</th></tr></thead>
-                    <tbody><?php foreach ($revisions as $r): ?>
-                        <tr><td class="num"><?= (int) $r['revision'] ?></td><td><?= e($r['reason']) ?></td><td><?= e($r['user_name'] ?: '-') ?></td><td class="num"><?= e(fmt_dt($r['created_at'])) ?></td></tr>
+                    <thead><tr><th style="width:3rem">No</th><th>Rev.</th><th>Alasan</th><th>Oleh</th><th>Waktu</th></tr></thead>
+                    <tbody><?php $no = 1; foreach ($revisions as $r): ?>
+                        <tr><td class="num"><?= $no++ ?></td><td class="num"><?= (int) $r['revision'] ?></td><td><?= e($r['reason']) ?></td><td><?= e($r['user_name'] ?: '-') ?></td><td class="num"><?= e(fmt_dt($r['created_at'])) ?></td></tr>
                     <?php endforeach; ?></tbody>
                 </table></div></div>
             </section>
